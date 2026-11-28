@@ -140,6 +140,25 @@ def test_new_video_counts_from_zero_and_old_ones_without_base_are_left_out(
     assert ed.sin_base == 1
 
 
+def test_only_the_last_12_months_compete_unless_pinned(uow: SqlAlchemyUnitOfWork) -> None:
+    limite = momento_corte(F1).astimezone(UTC) - timedelta(days=365)
+    antes = limite - timedelta(seconds=1)
+    for vid in ("clasico1", "clasico2", "sin_base"):
+        _video(uow, vid, publicado=antes, artista="Artista")
+    _video(uow, "limite", publicado=limite, artista="Artista")
+    _video(uow, "estreno", artista="Artista")
+    _video(uow, "fijado", publicado=antes, fijado_posicion=3)
+    _corte(uow, F0, clasico1=0, clasico2=0, limite=0, estreno=0, fijado=0)
+    _corte(uow, F1, clasico1=900_000, clasico2=800_000, sin_base=5, limite=20, estreno=10, fijado=1)
+
+    ed = generar_edicion(uow, F1)
+
+    assert ed is not None
+    # The classics neither rank nor use up the artist's two places.
+    assert [f.video_id for f in ed.filas] == ["limite", "estreno", "fijado"]
+    assert ed.sin_base == 0
+
+
 def test_excluded_shorts_and_pins_are_respected(uow: SqlAlchemyUnitOfWork) -> None:
     _video(uow, "a")
     _video(uow, "excl", excluido=True)

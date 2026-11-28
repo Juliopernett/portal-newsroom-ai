@@ -656,7 +656,8 @@ export function ChartPanel() {
           <h2 className="text-base font-semibold">Cierre semanal</h2>
           <p className="text-sm text-muted-foreground">
             Cada viernes a medianoche (hora de Colombia) se cierra el conteo de la semana y queda un
-            borrador que tú revisas (excluir o fijar canciones) y publicas.
+            borrador que tú revisas (excluir o fijar canciones) y publicas. Compiten los videos
+            subidos en los últimos 12 meses; una canción fijada a mano entra aunque sea más antigua.
             {data?.actualizado ? ` Última medición: ${data.actualizado}.` : ''}
           </p>
         </div>

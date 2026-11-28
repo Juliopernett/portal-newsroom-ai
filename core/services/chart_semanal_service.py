@@ -12,6 +12,9 @@ Rules:
   week counts from zero (it was born inside the window). Any other video
   without last week's close has no exact base: it is left out and counted in
   `sin_base`. The very first close only sets the baseline (no edition).
+- Only videos uploaded in the 12 months before the close rank, so the same
+  classics don't fill the chart every week and don't use up their artist's two
+  places. A pinned video ranks whatever its age (the editor's choice).
 - Excluded videos never appear; Shorts/clips are skipped unless pinned.
 - The trend compares with the **previous published** edition.
 """
@@ -41,6 +44,7 @@ from core.services.chart_service import (
 
 EDICION_TOP = 20
 MAX_VIDEOS_POR_CANAL = 500
+ANTIGUEDAD_MAXIMA = timedelta(days=365)  # older uploads don't compete in the weekly chart
 _LOTE_ESTADISTICAS = 50
 _VIERNES = 4
 
@@ -69,10 +73,14 @@ def _ranking_semanal(
 ) -> tuple[list[tuple[VideoChart, int, int, bool]], int]:
     """Return (rankable rows sorted best-first, videos left out for lack of a base)."""
     inicio_ventana = momento_corte(semana_fin - timedelta(days=7))
+    mas_antiguo = momento_corte(semana_fin).astimezone(UTC) - ANTIGUEDAD_MAXIMA
     filas: list[tuple[VideoChart, int, int, bool]] = []
     sin_base = 0
     for v in videos:
-        if v.excluido or (v.es_short and v.fijado_posicion is None):
+        fijado = v.fijado_posicion is not None
+        if v.excluido or (v.es_short and not fijado):
+            continue
+        if v.publicado_en.astimezone(UTC) < mas_antiguo and not fijado:
             continue
         total = actual.get(v.video_id)
         if total is None:
