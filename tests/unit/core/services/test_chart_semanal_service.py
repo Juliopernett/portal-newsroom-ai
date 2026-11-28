@@ -38,7 +38,9 @@ def uow(tmp_path: Path) -> Iterator[SqlAlchemyUnitOfWork]:
     engine = create_engine(f"sqlite:///{tmp_path / 't.db'}")
     enable_sqlite_foreign_keys(engine)
     Base.metadata.create_all(engine)
-    with SqlAlchemyUnitOfWork(sessionmaker(bind=engine)) as u:
+    # Same session settings as production (`database.engine`): nothing is flushed
+    # behind the repositories' back, so a read only sees what was really written.
+    with SqlAlchemyUnitOfWork(sessionmaker(bind=engine, autoflush=False)) as u:
         yield u
     engine.dispose()
 
@@ -67,6 +69,38 @@ def test_week_closes_on_friday_midnight_colombia() -> None:
     assert semana_fin_de(datetime(2026, 11, 14, 5, 5, tzinfo=UTC)) == F1
     assert semana_fin_de(datetime(2026, 11, 18, 12, tzinfo=UTC)) == F1
     assert momento_corte(F1) == datetime(2026, 11, 14, 5, tzinfo=UTC)
+
+
+def test_the_close_ranks_every_measured_video_not_only_the_newly_saved_ones(
+    uow: SqlAlchemyUnitOfWork,
+) -> None:
+    # Known videos with an unchanged duration are not re-saved during the close;
+    # their measurements still have to reach the edition built right after.
+    uow.chart.save_canal(CanalChart(canal_id=CANAL, nombre="Canal"))
+    publicado_nuevo = momento_corte(F0).astimezone(UTC) + timedelta(days=2)
+    videos = [("nuevo", publicado_nuevo, None), ("viejo1", VIEJO, 200), ("viejo2", VIEJO, 200)]
+    for vid, publicado, duracion in videos:
+        _video(uow, vid, publicado=publicado, duracion_segundos=duracion)
+    _corte(uow, F0, viejo1=1_000, viejo2=1_000)
+    uow.commit()
+    vistas = {"nuevo": 10, "viejo1": 51_000, "viejo2": 31_000}
+
+    class Catalogo(FakeYouTubeReader):
+        def catalogo_canal(self, canal_id: str, *, maximo: int = 500) -> list[VideoYouTube]:
+            return [
+                VideoYouTube(video_id=vid, canal_id=canal_id, titulo=f"Tema {vid}", publicado_en=p)
+                for vid, p, _ in videos
+            ]
+
+        def detalles(self, video_ids: list[str]) -> dict[str, DetalleVideo]:
+            return {v: DetalleVideo(vistas=vistas[v], duracion_segundos=200) for v in video_ids}
+
+    resultado = cerrar_semana(uow, Catalogo(), datetime(2026, 11, 14, 5, 5, tzinfo=UTC))
+
+    assert resultado.edicion_filas == 3
+    edicion = uow.chart.get_edicion(F1)
+    assert edicion is not None
+    assert [f.video_id for f in edicion.filas] == ["viejo1", "viejo2", "nuevo"]
 
 
 def test_first_close_is_only_a_baseline(uow: SqlAlchemyUnitOfWork) -> None:
@@ -206,7 +240,9 @@ class _Lector(FakeYouTubeReader):
 
 def test_close_discovers_measures_and_builds_the_draft(uow: SqlAlchemyUnitOfWork) -> None:
     uow.chart.save_canal(CanalChart(canal_id=CANAL, nombre="Canal"))
+    uow.commit()
     primero = cerrar_semana(uow, _Lector(100), datetime(2026, 11, 14, 5, 5, tzinfo=UTC))
+    uow.commit()
     segundo = cerrar_semana(uow, _Lector(450), datetime(2026, 11, 21, 5, 5, tzinfo=UTC))
 
     assert primero.edicion_generada is False and primero.nota
@@ -217,7 +253,9 @@ def test_close_discovers_measures_and_builds_the_draft(uow: SqlAlchemyUnitOfWork
 
 def test_close_with_a_statistics_failure_builds_no_edition(uow: SqlAlchemyUnitOfWork) -> None:
     uow.chart.save_canal(CanalChart(canal_id=CANAL, nombre="Canal"))
+    uow.commit()
     cerrar_semana(uow, _Lector(100), datetime(2026, 11, 14, 5, 5, tzinfo=UTC))
+    uow.commit()
 
     class Roto(_Lector):
         def detalles(self, video_ids: list[str]) -> dict[str, DetalleVideo]:
@@ -233,6 +271,7 @@ def test_close_reports_a_failing_channel_but_keeps_going(uow: SqlAlchemyUnitOfWo
     malo = "UC" + "b" * 22
     uow.chart.save_canal(CanalChart(canal_id=malo, nombre="Malo"))
     uow.chart.save_canal(CanalChart(canal_id=CANAL, nombre="Bueno"))
+    uow.commit()
 
     res = cerrar_semana(
         uow, _Lector(10, canal_con_error=malo), datetime(2026, 11, 14, 5, 5, tzinfo=UTC)
@@ -256,6 +295,7 @@ def test_retention_purges_statistics_older_than_the_limit(uow: SqlAlchemyUnitOfW
     _corte(uow, reciente - timedelta(days=7), a=1)
     generar_edicion(uow, viejo)
     generar_edicion(uow, reciente)
+    uow.commit()
 
     res = purgar_datos_antiguos(uow, hoy, 30)
 
@@ -277,6 +317,7 @@ def test_retention_can_be_raised_after_approval_and_is_idempotent(
     hoy = date(2026, 12, 20)
     _video(uow, "a")
     uow.chart.save_snapshot(SnapshotVistas("a", hoy - timedelta(days=200), 5))
+    uow.commit()
 
     assert purgar_datos_antiguos(uow, hoy, 1095).snapshots == 0
     assert purgar_datos_antiguos(uow, hoy, 30).snapshots == 1
@@ -339,6 +380,7 @@ def test_videos_youtube_no_longer_serves_are_deleted_with_everything_about_them(
         _video(uow, vid)
         uow.chart.save_snapshot(SnapshotVistas(vid, date(2026, 11, 10), 5))
         uow.chart.save_corte(CorteVistas(vid, F1, 5))
+    uow.commit()
     lector = _LectorQueSeFue({"b"})
 
     n = retirar_no_disponibles(uow, lector, ["a", "b"], {"a"})

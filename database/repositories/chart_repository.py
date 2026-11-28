@@ -177,6 +177,9 @@ class SqlAlchemyChartRepository:
         )
 
     def list_cortes(self, semana_fin: date) -> dict[str, int]:
+        # Sessions don't autoflush: without this, closes saved in the same unit of
+        # work would be missing and the weekly edition would rank only part of them.
+        self._session.flush()
         stmt = select(ChartCorteModel).where(ChartCorteModel.semana_fin == semana_fin)
         return {m.video_id: int(m.vistas) for m in self._session.execute(stmt).scalars()}
 
