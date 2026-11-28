@@ -159,6 +159,31 @@ def _lineas(
     return [_recortar(linea, fuente, ancho_max) for linea in lineas]
 
 
+def _ajustar(
+    texto: str,
+    archivo: str,
+    tamano: float,
+    ancho_max: float,
+    *,
+    peso: int | None = None,
+    minimo: float = 0.74,
+    max_lineas: int = 1,
+) -> tuple[ImageFont.FreeTypeFont, list[str]]:
+    """Make a name fit: shrink the letters first, then wrap, and only then cut it."""
+
+    def fuente(t: float) -> ImageFont.FreeTypeFont:
+        return _fuente(archivo, t) if peso is None else _fuente(archivo, t, peso)
+
+    for paso in range(7):
+        letra = fuente(tamano * (1 - (1 - minimo) * paso / 6))
+        if letra.getlength(texto) <= ancho_max:
+            return letra, [texto]
+    if max_lineas == 1:
+        return letra, [_recortar(texto, letra, ancho_max)]
+    letra = fuente(tamano * minimo)
+    return letra, _lineas(texto, letra, ancho_max, max_lineas)
+
+
 def _texto(
     draw: ImageDraw.ImageDraw,
     x: float,
@@ -460,17 +485,33 @@ class PillowChartRenderer:
         lienzo.alpha_composite(circulo, (cx, cy))
         y += th + 24 + hueco
 
-        # #1 text (left of the circle).
+        # #1 text (left of the circle): the song big, who performs it below.
         ancho_txt = tw - d - 10
-        nombre = _limpiar(top.artista or "")
-        fuente = _fuente("Anton-Regular.ttf", 56)
-        if nombre:
+        fuente, cancion = _ajustar(
+            _limpiar(top.titulo).upper(),
+            "Anton-Regular.ttf",
+            56,
+            ancho_txt,
+            minimo=0.8,
+            max_lineas=2,
+        )
+        for linea in cancion:
             y += 50
-            _texto(draw, x_img, y, _recortar(nombre, fuente, ancho_txt), fuente, _BLANCO)
-        fuente = _fuente("Montserrat.ttf", 27, 700)
-        for linea in _lineas(top.titulo, fuente, ancho_txt, 2):
-            y += 36
-            _texto(draw, x_img, y, linea, fuente, _CLARO)
+            _texto(draw, x_img, y, linea, fuente, _BLANCO)
+        nombre = _limpiar(top.artista or "")
+        if nombre:
+            fuente, interpretes = _ajustar(
+                nombre,
+                "Montserrat.ttf",
+                29,
+                ancho_txt,
+                peso=700,
+                minimo=0.8,
+                max_lineas=1 if len(cancion) > 1 else 2,
+            )
+            for linea in interpretes:
+                y += 37
+                _texto(draw, x_img, y, linea, fuente, _CLARO)
         y += 38
         _texto(
             draw,
@@ -555,21 +596,7 @@ class PillowChartRenderer:
         x += tw + 26
         x_der = x0 + w - 36
         ancho_txt = x_der - 190 - x
-        nombre = _limpiar(f.artista or "")
-        if nombre:
-            fuente = _fuente("Anton-Regular.ttf", h * 0.37)
-            _texto(
-                draw, x, centro - h * 0.02, _recortar(nombre, fuente, ancho_txt), fuente, _BLANCO
-            )
-            fuente = _fuente("Montserrat.ttf", h * 0.225, 600)
-            _texto(
-                draw, x, centro + h * 0.28, _recortar(f.titulo, fuente, ancho_txt), fuente, _CLARO
-            )
-        else:
-            fuente = _fuente("Montserrat.ttf", h * 0.26, 700)
-            _texto(
-                draw, x, centro + h * 0.09, _recortar(f.titulo, fuente, ancho_txt), fuente, _BLANCO
-            )
+        self._nombres(draw, f, x, centro, h, ancho_txt)
         _texto(
             draw, x_der - 50, centro + h * 0.04, _vistas(f.vistas_semana),
             _fuente("Montserrat.ttf", h * 0.27, 800), _BLANCO, "r",
@@ -579,3 +606,29 @@ class PillowChartRenderer:
             _fuente("Montserrat.ttf", h * 0.17, 500), _GRIS, "r",
         )  # fmt: skip
         _flecha(draw, x_der - 16, centro, h * 0.11, f.tendencia, self._paleta.destacado)
+
+    @staticmethod
+    def _nombres(
+        draw: ImageDraw.ImageDraw,
+        f: FilaImagen,
+        x: float,
+        centro: float,
+        h: float,
+        ancho_max: float,
+    ) -> None:
+        """The song on top and who performs it below, centred in the row."""
+        fuente, cancion = _ajustar(
+            _limpiar(f.titulo).upper(), "Anton-Regular.ttf", h * 0.35, ancho_max, max_lineas=2
+        )
+        # (letters, text, colour, line height)
+        lineas = [(fuente, linea, _BLANCO, fuente.size * 1.22) for linea in cancion]
+        nombre = _limpiar(f.artista or "")
+        if nombre:
+            fuente, (linea,) = _ajustar(
+                nombre, "Montserrat.ttf", h * 0.215, ancho_max, peso=600, minimo=0.8
+            )
+            lineas.append((fuente, linea, _CLARO, h * 0.29))
+        y = centro - sum(alto for *_, alto in lineas) / 2
+        for fuente, linea, color, alto in lineas:
+            y += alto
+            _texto(draw, x, y - alto * 0.18, linea, fuente, color)

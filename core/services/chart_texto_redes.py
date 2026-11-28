@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from core.entities.chart import FilaEdicion
+from core.services.chart_titulos import separar_cancion
 
 URL_RADAR = "https://portalvallenato.com/chart-vallenato/"
 _MESES = (
@@ -39,10 +40,15 @@ def _rango(semana_fin: date) -> str:
     )
 
 
+def _cancion(f: FilaEdicion) -> str:
+    return separar_cancion(f.titulo, f.artista)[0]
+
+
 def _linea(f: FilaEdicion) -> str:
-    quien = f" — {f.artista}" if f.artista else ""
+    cancion, interpretes = separar_cancion(f.titulo, f.artista)
+    quien = f" — {interpretes}" if interpretes else ""
     flecha = _FLECHA.get(f.tendencia or "", "")
-    return f"{_NUMEROS[f.posicion - 1]} {f.titulo}{quien} {flecha}".rstrip()
+    return f"{_NUMEROS[f.posicion - 1]} {cancion}{quien} {flecha}".rstrip()
 
 
 def _etiqueta(artista: str) -> str:
@@ -60,7 +66,7 @@ def texto_redes(filas: list[FilaEdicion], semana_fin: date) -> str:
     partes = [
         f"🎶 RADAR VALLENATO · {_rango(semana_fin)}",
         "",
-        f"👑 «{primero.titulo}»{quien} manda esta semana en YouTube.",
+        f"👑 «{_cancion(primero)}»{quien} manda esta semana en YouTube.",
         "",
         "El Top 10 de las canciones vallenatas más escuchadas:",
         "",
@@ -70,7 +76,7 @@ def texto_redes(filas: list[FilaEdicion], semana_fin: date) -> str:
     notas: list[str] = []
     nuevos = [f for f in top if f.tendencia == "nuevo"]
     if nuevos:
-        nombres = ", ".join(f"«{f.titulo}»" for f in nuevos[:3])
+        nombres = ", ".join(f"«{_cancion(f)}»" for f in nuevos[:3])
         notas.append(f"🆕 Entran al Radar: {nombres}.")
     suben = [
         f
@@ -80,7 +86,7 @@ def texto_redes(filas: list[FilaEdicion], semana_fin: date) -> str:
     if suben:
         s = max(suben, key=lambda f: f.posicion_anterior - f.posicion)  # type: ignore[operator]
         notas.append(
-            f"🚀 Mayor salto: «{s.titulo}», del puesto {s.posicion_anterior} al {s.posicion}."
+            f"🚀 Mayor salto: «{_cancion(s)}», del puesto {s.posicion_anterior} al {s.posicion}."
         )
     if notas:
         partes += ["", *notas]
@@ -106,7 +112,7 @@ def texto_clasicos(filas: list[FilaEdicion], semana_fin: date) -> str:
     partes = [
         "🎶 CLÁSICOS QUE SIGUEN SONANDO · Radar Vallenato",
         "",
-        f"👑 «{primero.titulo}»{quien} encabeza los clásicos en YouTube.",
+        f"👑 «{_cancion(primero)}»{quien} encabeza los clásicos en YouTube.",
         "",
         "Canciones subidas hace más de un año que la gente sigue escuchando "
         f"(vistas {_rango(semana_fin)}):",

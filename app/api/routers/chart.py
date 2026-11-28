@@ -81,6 +81,7 @@ from core.services.chart_service import (
     recolectar_chart,
 )
 from core.services.chart_texto_redes import texto_clasicos, texto_redes
+from core.services.chart_titulos import separar_cancion
 
 router = APIRouter(
     prefix="/chart-vallenato", tags=["chart"], dependencies=[Depends(get_current_user)]
@@ -265,13 +266,14 @@ def _png_tarjeta(
     if hd_primero:
         urls.append(hd_primero)
     imagenes = descargar_imagenes(urls)
+    nombres = {f.video_id: separar_cancion(f.titulo, f.artista) for f in filas}
     return PillowChartRenderer(colores, titulos).renderizar(
         semana_fin,
         [
             FilaImagen(
                 posicion=f.posicion,
-                titulo=f.titulo,
-                artista=f.artista,
+                titulo=nombres[f.video_id][0],
+                artista=nombres[f.video_id][1] or None,
                 vistas_semana=f.vistas_semana,
                 tendencia=f.tendencia,
                 foto_artista=imagenes.get(foto_de[f.video_id] or ""),
