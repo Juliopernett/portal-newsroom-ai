@@ -18,7 +18,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 
 from agents.images.descarga_imagenes import descargar_imagenes
-from agents.images.pillow_chart_renderer import FilaImagen, PillowChartRenderer
+from agents.images.pillow_chart_renderer import (
+    TITULOS_CLASICOS,
+    TITULOS_SEMANA,
+    FilaImagen,
+    PillowChartRenderer,
+    Titulos,
+)
 from agents.musica.deezer import DeezerBuscador
 from agents.portal.catalogo_artistas import CatalogoArtistas, get_catalogo_artistas
 from app.api.dependencies import (
@@ -36,6 +42,7 @@ from app.api.schemas.chart import (
     CanalOut,
     ChartOut,
     ChartPublicoOut,
+    ClasicosOut,
     DeezerElegirIn,
     DeezerPistaOut,
     EdicionOut,
@@ -58,7 +65,9 @@ from core.services.chart_alertas import evaluar_reacciones
 from core.services.chart_apoyo import buscar_apoyo
 from core.services.chart_enlaces import pagina_del_artista
 from core.services.chart_semanal_service import (
+    Clasicos,
     EdicionPublicadaError,
+    calcular_clasicos,
     estado_semanal,
     generar_edicion,
     publicar_edicion,
@@ -71,7 +80,7 @@ from core.services.chart_service import (
     calcular_chart,
     recolectar_chart,
 )
-from core.services.chart_texto_redes import texto_redes
+from core.services.chart_texto_redes import texto_clasicos, texto_redes
 
 router = APIRouter(
     prefix="/chart-vallenato", tags=["chart"], dependencies=[Depends(get_current_user)]
@@ -140,7 +149,12 @@ def obtener_chart(
     videos, filas, ultimo, snaps = _calcular(uow)
     hoy = _hoy()
     seguidos = []
-    for v in videos[:_MAX_VIDEOS_LISTADOS]:
+    # Past the cap, still list what the editor decided on (an excluded classic must
+    # be findable to include it again).
+    listados = videos[:_MAX_VIDEOS_LISTADOS] + [
+        v for v in videos[_MAX_VIDEOS_LISTADOS:] if v.excluido or v.fijado_posicion is not None
+    ]
+    for v in listados:
         r = _vistas_ganadas(snaps.get(v.video_id, []), hoy, DIAS_VENTANA)
         seguidos.append(
             VideoSeguidoOut(
@@ -233,6 +247,7 @@ def _png_tarjeta(
     catalogo: CatalogoArtistas,
     colores: ColoresMarca | None,
     marca_agua: str | None = None,
+    titulos: Titulos = TITULOS_SEMANA,
 ) -> bytes:
     """Draw a social card from ranking rows (edition or live), downloading only what it needs."""
     fotos = catalogo.obtener_fotos()
@@ -250,7 +265,7 @@ def _png_tarjeta(
     if hd_primero:
         urls.append(hd_primero)
     imagenes = descargar_imagenes(urls)
-    return PillowChartRenderer(colores).renderizar(
+    return PillowChartRenderer(colores, titulos).renderizar(
         semana_fin,
         [
             FilaImagen(
@@ -332,6 +347,61 @@ def imagen_edicion(
             "Cache-Control": "no-store",
         },
     )
+
+
+def _clasicos_o_404(uow: UnitOfWork) -> Clasicos:
+    clasicos = calcular_clasicos(uow)
+    if clasicos is None or not clasicos.filas:
+        raise HTTPException(status_code=404, detail="Aún no hay clásicos que mostrar")
+    return clasicos
+
+
+@router.get("/clasicos", response_model=ClasicosOut)
+def obtener_clasicos(uow: UnitOfWork = Depends(get_unit_of_work)) -> ClasicosOut:
+    """Older songs still being played, from the week of the newest edition."""
+    clasicos = calcular_clasicos(uow)
+    if clasicos is None:
+        return ClasicosOut(semana_fin=None, filas_detalle=[])
+    return ClasicosOut(
+        semana_fin=clasicos.semana_fin,
+        filas_detalle=[FilaEdicionOut(**asdict(f)) for f in clasicos.filas],
+    )
+
+
+@router.get("/clasicos/imagen")
+def imagen_clasicos(
+    lamina: Literal["portada", "lista"] = Query(description="portada (el #1) o lista (Top 10)"),
+    formato: Literal["feed", "historia"] = Query(default="feed", description="4:5 o 9:16"),
+    uow: UnitOfWork = Depends(get_unit_of_work),
+    catalogo: CatalogoArtistas = Depends(get_catalogo_artistas),
+) -> Response:
+    """PNG card of the classics for social media."""
+    clasicos = _clasicos_o_404(uow)
+    png = _png_tarjeta(
+        list(clasicos.filas),
+        clasicos.semana_fin,
+        lamina,
+        formato,
+        catalogo,
+        uow.colores_marca.get(),
+        titulos=TITULOS_CLASICOS,
+    )
+    nombre = f"clasicos-vallenatos-{clasicos.semana_fin.isoformat()}-{lamina}-{formato}.png"
+    return Response(
+        content=png,
+        media_type="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="{nombre}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.get("/clasicos/texto")
+def texto_de_clasicos(uow: UnitOfWork = Depends(get_unit_of_work)) -> dict[str, str]:
+    """Ready-to-paste caption for the classics' posts."""
+    clasicos = _clasicos_o_404(uow)
+    return {"texto": texto_clasicos(list(clasicos.filas), clasicos.semana_fin)}
 
 
 _CACHE_APOYO: dict = {}

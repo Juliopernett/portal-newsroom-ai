@@ -21,6 +21,7 @@ const KEY = ['chart-vallenato']
 const KEY_CANALES = ['chart-vallenato', 'canales']
 const KEY_EDICIONES = ['chart-vallenato', 'ediciones']
 const KEY_ESTADO = ['chart-vallenato', 'estado-semanal']
+const KEY_CLASICOS = ['chart-vallenato', 'clasicos']
 const num = (n: number) => n.toLocaleString('es-CO')
 const normalizar = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -37,8 +38,11 @@ async function descargar(semana: string, lamina: LaminaChart, formato: FormatoCh
 
 // Texto para acompañar las tarjetas en redes: se arma con el Top de la edición elegida y
 // el editor puede ajustarlo antes de copiarlo.
-function TextoRedes({ semana }: { semana: string }) {
-  const q = useQuery({ queryKey: [...KEY_EDICIONES, semana, 'texto'], queryFn: () => chartApi.textoRedes(semana) })
+function TextoRedes({ semana, clasicos = false }: { semana: string; clasicos?: boolean }) {
+  const q = useQuery({
+    queryKey: clasicos ? [...KEY_CLASICOS, semana, 'texto'] : [...KEY_EDICIONES, semana, 'texto'],
+    queryFn: () => (clasicos ? chartApi.textoClasicos() : chartApi.textoRedes(semana)),
+  })
   const [editado, setEditado] = useState<{ semana: string; texto: string } | null>(null)
   const texto = editado?.semana === semana ? editado.texto : (q.data?.texto ?? '')
   const copiar = async () => {
@@ -52,7 +56,9 @@ function TextoRedes({ semana }: { semana: string }) {
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium">Texto para la publicación (edición {semana})</span>
+        <span className="text-xs font-medium">
+          Texto para la publicación ({clasicos ? 'clásicos, semana' : 'edición'} {semana})
+        </span>
         <div className="flex gap-2">
           {editado?.semana === semana && (
             <Button size="sm" variant="ghost" onClick={() => setEditado(null)}>
@@ -221,7 +227,7 @@ function AlertaChip({ alerta }: { alerta: AlertaReaccion | undefined }) {
   )
 }
 
-type TabId = 'edicion' | 'redes' | 'vivo' | 'videos' | 'config'
+type TabId = 'edicion' | 'redes' | 'clasicos' | 'vivo' | 'videos' | 'config'
 
 function Pestanas({
   tabs,
@@ -583,6 +589,125 @@ function ImagenesRedesSection() {
   )
 }
 
+// Clásicos que siguen sonando: videos de más de 12 meses, una canción por artista, con las
+// vistas de la última semana cerrada. Pensada para redes una vez al mes; no sale en la web.
+function ClasicosSection() {
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: KEY_CLASICOS, queryFn: chartApi.clasicos })
+  const [version, setVersion] = useState(0)
+  const [formato, setFormato] = useState<FormatoChart>('feed')
+  const [previa, setPrevia] = useState(false)
+  const excluir = useMutation({
+    mutationFn: (videoId: string) => chartApi.decidir(videoId, { excluido: true }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: KEY })
+      setVersion((v) => v + 1)
+      toast.success('Excluida. La lista quedó actualizada.')
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  const bajar = async (lamina: LaminaChart, fmt: FormatoChart) => {
+    try {
+      const blob = await chartApi.descargarImagenClasicos(lamina, fmt)
+      await guardarBlob(blob, `clasicos-vallenatos-${q.data?.semana_fin}-${lamina}-${fmt}.png`)
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
+  }
+  const filas = q.data?.filas_detalle ?? []
+  const semana = q.data?.semana_fin
+  const boton = 'rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium hover:bg-accent'
+
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border border-border p-3">
+      <h3 className="text-sm font-semibold">Clásicos que siguen sonando</h3>
+      <p className="text-xs text-muted-foreground">
+        Videos subidos hace más de 12 meses, una canción por artista, ordenados por las vistas de la
+        última semana cerrada{semana ? ` (${semana})` : ''}. Pensada para publicar en redes una vez al
+        mes; no aparece en la web. «Excluir» saca el video de todo el Radar y se puede volver a
+        incluir en «Videos seguidos».
+      </p>
+      {q.isLoading ? (
+        <p className="text-sm text-muted-foreground">Cargando…</p>
+      ) : q.isError ? (
+        <p role="alert" className="text-sm text-danger">{errorMessage(q.error)}</p>
+      ) : !semana || filas.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Aún no hay clásicos que mostrar: salen cuando exista una edición semanal.
+        </p>
+      ) : (
+        <>
+          <ol className="flex flex-col gap-1">
+            {filas.map((f) => (
+              <li key={f.video_id} className="flex items-center gap-3 rounded-lg border border-border p-2 text-sm">
+                <span className="w-6 text-center text-base font-bold text-brand">{f.posicion}</span>
+                <div className="min-w-0 flex-1">
+                  <a className="block truncate font-medium hover:underline" href={f.url} target="_blank" rel="noopener">
+                    {f.titulo}
+                  </a>
+                  <p className="text-xs text-muted-foreground">
+                    {f.artista ?? 'Sin artista'} · +{num(f.vistas_semana)} en la semana · {num(f.vistas_totales)} en total
+                  </p>
+                </div>
+                <Button size="sm" variant="secondary" disabled={excluir.isPending} onClick={() => excluir.mutate(f.video_id)}>
+                  Excluir
+                </Button>
+              </li>
+            ))}
+          </ol>
+
+          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted px-3 py-2">
+            <span className="text-xs font-medium">Descargar imágenes:</span>
+            {(
+              [
+                ['portada', 'feed', 'Portada 4:5'],
+                ['lista', 'feed', 'Top 10 4:5'],
+                ['portada', 'historia', 'Portada 9:16'],
+                ['lista', 'historia', 'Top 10 9:16'],
+              ] as [LaminaChart, FormatoChart, string][]
+            ).map(([lamina, fmt, etiqueta]) => (
+              <button key={`${lamina}-${fmt}`} type="button" className={boton} onClick={() => void bajar(lamina, fmt)}>
+                {etiqueta}
+              </button>
+            ))}
+          </div>
+
+          <TextoRedes key={filas.map((f) => f.video_id).join()} semana={semana} clasicos />
+
+          <div className="flex flex-wrap items-center gap-2">
+            <SelectNative
+              aria-label="Formato de la vista previa"
+              className="!h-8 w-40 text-xs"
+              value={formato}
+              onChange={(e) => setFormato(e.target.value as FormatoChart)}
+            >
+              <option value="feed">Feed 4:5</option>
+              <option value="historia">Historia 9:16</option>
+            </SelectNative>
+            <Button size="sm" variant="secondary" onClick={() => (previa ? setVersion(version + 1) : setPrevia(true))}>
+              <ImageDown className="size-3.5" /> {previa ? 'Actualizar vista previa' : 'Ver vista previa'}
+            </Button>
+          </div>
+          {previa && (
+            <div className="grid max-w-xl grid-cols-2 gap-3">
+              {(['portada', 'lista'] as LaminaChart[]).map((lamina) => (
+                <img
+                  key={`${lamina}-${formato}-${version}`}
+                  src={chartApi.urlImagenClasicos(lamina, formato, version)}
+                  alt={lamina === 'portada' ? 'Portada de clásicos' : 'Top 10 de clásicos'}
+                  className={`w-full rounded-md border border-border bg-muted object-cover ${
+                    formato === 'feed' ? 'aspect-[4/5]' : 'aspect-[9/16]'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
 export function ChartPanel() {
   const qc = useQueryClient()
   const chart = useQuery({ queryKey: KEY, queryFn: chartApi.obtener })
@@ -680,6 +805,7 @@ export function ChartPanel() {
         tabs={[
           { id: 'edicion', label: 'Edición semanal', count: Object.keys(alertasUltima.data ?? {}).length },
           { id: 'redes', label: 'Imágenes y texto' },
+          { id: 'clasicos', label: 'Clásicos' },
           { id: 'vivo', label: 'Top en vivo', count: Object.keys(alertasVivo.data ?? {}).length },
           { id: 'videos', label: 'Videos seguidos' },
           { id: 'config', label: 'Canales y ajustes' },
@@ -689,6 +815,8 @@ export function ChartPanel() {
       {tab === 'edicion' && <EdicionesSection />}
 
       {tab === 'redes' && <ImagenesRedesSection />}
+
+      {tab === 'clasicos' && <ClasicosSection />}
 
       {tab === 'vivo' && (
       <section className="flex flex-col gap-2">

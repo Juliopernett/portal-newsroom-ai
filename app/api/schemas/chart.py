@@ -139,6 +139,11 @@ class FilaEdicionOut(BaseModel):
     fijado: bool
 
 
+class ClasicosOut(BaseModel):
+    semana_fin: date | None
+    filas_detalle: list[FilaEdicionOut]
+
+
 class EdicionResumenOut(BaseModel):
     semana_fin: date
     estado: str

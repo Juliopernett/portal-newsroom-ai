@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -272,6 +273,40 @@ def test_weekly_edition_lifecycle_draft_regenerate_publish(client: TestClient) -
     lista = client.get("/chart-vallenato/ediciones").json()
     assert [(e["semana_fin"], e["estado"]) for e in lista] == [("2026-11-13", "publicada")]
     assert client.get("/chart-vallenato/ediciones/2026-11-13").json()["filas"] == 1
+
+
+def test_classics_list_cards_and_caption(client: TestClient) -> None:
+    from app.api.dependencies import get_unit_of_work
+    from app.api.main import app
+
+    vacio = {"semana_fin": None, "filas_detalle": []}
+    assert client.get("/chart-vallenato/clasicos").json() == vacio
+    assert client.get("/chart-vallenato/clasicos/texto").status_code == 404
+    _sembrar_cortes()  # "a" and "b", uploaded 2026-01-01: recent in November 2026
+    gen = app.dependency_overrides[get_unit_of_work]()
+    uow = next(gen)
+    viejo = uow.chart.get_video("a")
+    uow.chart.save_video(replace(viejo, publicado_en=datetime(2019, 1, 1, tzinfo=UTC)))
+    uow.commit()
+    gen.close()
+    client.post("/chart-vallenato/ediciones/2026-11-13/regenerar")
+
+    body = client.get("/chart-vallenato/clasicos").json()
+    assert body["semana_fin"] == "2026-11-13"
+    assert [f["video_id"] for f in body["filas_detalle"]] == ["a"]
+    assert "CLÁSICOS" in client.get("/chart-vallenato/clasicos/texto").json()["texto"]
+    for lamina in ("portada", "lista"):
+        r = client.get(f"/chart-vallenato/clasicos/imagen?lamina={lamina}&formato=historia")
+        assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+        assert "clasicos-vallenatos-2026-11-13" in r.headers["content-disposition"]
+
+    client.patch("/chart-vallenato/videos/a", json={"excluido": True})
+    assert client.get("/chart-vallenato/clasicos").json()["filas_detalle"] == []
+
+
+def test_classics_require_login(unauthenticated_client: TestClient) -> None:
+    for ruta in ("/clasicos", "/clasicos/texto", "/clasicos/imagen?lamina=lista"):
+        assert unauthenticated_client.get(f"/chart-vallenato{ruta}").status_code == 401
 
 
 def test_edition_routes_404_and_require_login(

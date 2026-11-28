@@ -16,6 +16,9 @@ Rules:
   classics don't fill the chart every week and don't use up their artist's two
   places. A pinned video ranks whatever its age (the editor's choice).
 - Excluded videos never appear; Shorts/clips are skipped unless pinned.
+- The older uploads have their own list, "Clásicos que siguen sonando"
+  (`calcular_clasicos`): one song per artist, computed on demand from the closes
+  of the newest edition. Nothing about it is stored or published on the website.
 - The trend compares with the **previous published** edition.
 """
 
@@ -45,6 +48,8 @@ from core.services.chart_service import (
 EDICION_TOP = 20
 MAX_VIDEOS_POR_CANAL = 500
 ANTIGUEDAD_MAXIMA = timedelta(days=365)  # older uploads don't compete in the weekly chart
+CLASICOS_TOP = 10
+CLASICOS_POR_ARTISTA = 1
 _LOTE_ESTADISTICAS = 50
 _VIERNES = 4
 
@@ -163,6 +168,58 @@ def generar_edicion(
     )
     uow.chart.save_edicion(edicion)
     return edicion
+
+
+@dataclass(frozen=True, slots=True)
+class Clasicos:
+    semana_fin: date
+    filas: tuple[FilaEdicion, ...]
+
+
+def calcular_clasicos(uow: UnitOfWork) -> Clasicos | None:
+    """The older songs people played most in the week of the newest edition.
+
+    Anchored to an edition because one only exists when that week's close was
+    complete. Returns None while there is no edition yet. Pins belong to the
+    weekly chart, so they don't move anything here; excluded videos stay out.
+    """
+    ediciones = uow.chart.list_ediciones()
+    if not ediciones:
+        return None
+    semana_fin = ediciones[0].semana_fin
+    previo = uow.chart.list_cortes(semana_fin - timedelta(days=7))
+    actual = uow.chart.list_cortes(semana_fin)
+    limite = momento_corte(semana_fin).astimezone(UTC) - ANTIGUEDAD_MAXIMA
+
+    candidatas: list[tuple[VideoChart, int, int, bool]] = []
+    for v in uow.chart.list_videos():
+        if v.excluido or v.es_short or v.publicado_en.astimezone(UTC) >= limite:
+            continue
+        if v.video_id not in actual or v.video_id not in previo:
+            continue
+        total = actual[v.video_id]
+        ganadas = max(0, total - previo[v.video_id])
+        candidatas.append((replace(v, fijado_posicion=None), ganadas, total, False))
+    candidatas.sort(key=lambda f: (-f[1], -f[2], f[0].titulo.lower()))
+    elegidas = limitar_por_artista(deduplicar_canciones(candidatas), CLASICOS_POR_ARTISTA)
+
+    filas = tuple(
+        FilaEdicion(
+            posicion=i,
+            video_id=v.video_id,
+            titulo=v.titulo,
+            artista=v.artista,
+            miniatura_url=v.miniatura_url,
+            url=v.url,
+            vistas_semana=ganadas,
+            vistas_totales=total,
+            tendencia=None,
+            posicion_anterior=None,
+            fijado=False,
+        )
+        for i, (v, ganadas, total, _parcial) in enumerate(elegidas[:CLASICOS_TOP], start=1)
+    )
+    return Clasicos(semana_fin, filas)
 
 
 def publicar_edicion(

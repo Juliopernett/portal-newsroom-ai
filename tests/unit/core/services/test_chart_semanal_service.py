@@ -16,6 +16,7 @@ from core.entities.chart import ESTADO_PUBLICADA, CanalChart, CorteVistas, Video
 from core.ports.youtube_reader import DetalleVideo, VideoYouTube, YouTubeError
 from core.services.chart_semanal_service import (
     EdicionPublicadaError,
+    calcular_clasicos,
     cerrar_semana,
     generar_edicion,
     momento_corte,
@@ -157,6 +158,31 @@ def test_only_the_last_12_months_compete_unless_pinned(uow: SqlAlchemyUnitOfWork
     # The classics neither rank nor use up the artist's two places.
     assert [f.video_id for f in ed.filas] == ["limite", "estreno", "fijado"]
     assert ed.sin_base == 0
+
+
+def test_classics_are_the_older_uploads_one_per_artist(uow: SqlAlchemyUnitOfWork) -> None:
+    antes = momento_corte(F1).astimezone(UTC) - timedelta(days=366)
+    assert calcular_clasicos(uow) is None  # no edition yet
+    _video(uow, "a1", publicado=antes, artista="A")
+    _video(uow, "a2", publicado=antes, artista="A")
+    _video(uow, "b1", publicado=antes, artista="B", fijado_posicion=1)
+    _video(uow, "excl", publicado=antes, artista="C", excluido=True)
+    _video(uow, "corto", publicado=antes, artista="D", duracion_segundos=45)
+    _video(uow, "sin_base", publicado=antes, artista="E")
+    _video(uow, "reciente", artista="F")
+    _corte(uow, F0, a1=0, a2=0, b1=0, excl=0, corto=0, reciente=0)
+    _corte(uow, F1, a1=500, a2=900, b1=100, excl=9_000, corto=8_000, sin_base=7_000, reciente=6_000)
+    generar_edicion(uow, F1)
+
+    clasicos = calcular_clasicos(uow)
+
+    assert clasicos is not None and clasicos.semana_fin == F1
+    # By views of the week (the pin doesn't move b1 up), one song per artist.
+    assert [(f.posicion, f.video_id, f.vistas_semana) for f in clasicos.filas] == [
+        (1, "a2", 900),
+        (2, "b1", 100),
+    ]
+    assert all(f.tendencia is None and not f.fijado for f in clasicos.filas)
 
 
 def test_excluded_shorts_and_pins_are_respected(uow: SqlAlchemyUnitOfWork) -> None:

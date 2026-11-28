@@ -66,6 +66,33 @@ class ChartImagenError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
+class Titulos:
+    """The headings of one family of cards; `{rango}` is the week's date range."""
+
+    pildora: str
+    portada: tuple[str, str]
+    vistas_numero_uno: str
+    lista: str
+    lista_detalle: str
+
+
+TITULOS_SEMANA = Titulos(
+    pildora="SEMANA DEL {rango}",
+    portada=("LO MÁS ESCUCHADO", "DE LA SEMANA"),
+    vistas_numero_uno="vistas esta semana",
+    lista="TOP 10 DE LA SEMANA",
+    lista_detalle="DEL {rango}",
+)
+TITULOS_CLASICOS = Titulos(
+    pildora="VISTAS DEL {rango}",
+    portada=("CLÁSICOS QUE", "SIGUEN SONANDO"),
+    vistas_numero_uno="vistas en la semana",
+    lista="TOP 10 CLÁSICOS",
+    lista_detalle="QUE SIGUEN SONANDO · DEL {rango}",
+)
+
+
+@dataclass(frozen=True, slots=True)
 class FilaImagen:
     posicion: int
     titulo: str
@@ -255,7 +282,7 @@ def _flecha(
     elif tendencia == "nuevo":
         fuente = _fuente("Montserrat.ttf", r * 1.25, 800)
         draw.text((cx, cy), "NEW", font=fuente, fill=destacado, anchor="mm")
-    else:
+    elif tendencia == "igual":
         draw.rectangle((cx - r * 0.8, cy - r * 0.18, cx + r * 0.8, cy + r * 0.18), fill=_GRIS)
 
 
@@ -278,9 +305,12 @@ class _Paleta:
 
 
 class PillowChartRenderer:
-    """Draws the cover and the Top 10 card of a weekly edition."""
+    """Draws the cover and the Top 10 card of a weekly edition or of the classics."""
 
-    def __init__(self, colores: ColoresMarca | None = None) -> None:
+    def __init__(
+        self, colores: ColoresMarca | None = None, titulos: Titulos = TITULOS_SEMANA
+    ) -> None:
+        self._titulos = titulos
         colores = colores or ColoresMarca()
         self._paleta = _Paleta(
             _rgb(colores.fondo), _rgb(colores.destacado), _rgb(colores.texto_destacado)
@@ -382,7 +412,7 @@ class PillowChartRenderer:
 
         # Week pill.
         fuente = _fuente("Montserrat.ttf", 27, 700)
-        texto = f"SEMANA DEL {_rango_semana(semana_fin).upper()}"
+        texto = self._titulos.pildora.format(rango=_rango_semana(semana_fin).upper())
         ancho = fuente.getlength(texto) + 56
         x = (_ANCHO - ancho) / 2
         draw.rounded_rectangle(
@@ -394,9 +424,8 @@ class PillowChartRenderer:
         y += pildora + 22 + hueco
 
         # Headline.
-        for linea, color in (
-            ("LO MÁS ESCUCHADO", _BLANCO),
-            ("DE LA SEMANA", self._paleta.destacado),
+        for linea, color in zip(
+            self._titulos.portada, (_BLANCO, self._paleta.destacado), strict=True
         ):
             fuente = _fuente("Anton-Regular.ttf", 96)
             y += 104
@@ -447,7 +476,7 @@ class PillowChartRenderer:
             draw,
             x_img,
             y,
-            f"{_vistas(top.vistas_semana)} vistas esta semana",
+            f"{_vistas(top.vistas_semana)} {self._titulos.vistas_numero_uno}",
             _fuente("Montserrat.ttf", 25, 700),
             self._paleta.destacado,
         )
@@ -469,13 +498,12 @@ class PillowChartRenderer:
     ) -> None:
         y = y0 + 90
         fuente = _fuente("Anton-Regular.ttf", 92)
-        _texto(draw, 41, y + 5, "TOP 10 DE LA SEMANA", fuente, _NEGRO)
-        _texto(draw, 36, y, "TOP 10 DE LA SEMANA", fuente, _BLANCO)
+        _texto(draw, 41, y + 5, self._titulos.lista, fuente, _NEGRO)
+        _texto(draw, 36, y, self._titulos.lista, fuente, _BLANCO)
         fuente = _fuente("Montserrat.ttf", 27, 700)
         y += 50
-        _texto(
-            draw, 36, y, f"DEL {_rango_semana(semana_fin).upper()}", fuente, self._paleta.destacado
-        )
+        detalle = self._titulos.lista_detalle.format(rango=_rango_semana(semana_fin).upper())
+        _texto(draw, 36, y, detalle, fuente, self._paleta.destacado)
         y += 28
         fila_h = min((y1 - y) / max(len(filas), 1), 150)
         for i, fila in enumerate(filas):

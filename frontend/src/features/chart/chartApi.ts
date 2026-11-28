@@ -78,6 +78,11 @@ export interface Edicion extends EdicionResumen {
   filas_detalle: FilaEdicion[]
 }
 
+export interface Clasicos {
+  semana_fin: string | null
+  filas_detalle: FilaEdicion[]
+}
+
 export interface EstadoSemanal {
   semana_fin: string
   nivel: 'ok' | 'info' | 'atencion' | 'error'
@@ -92,6 +97,18 @@ export interface AlertaReaccion {
 }
 
 const BASE = '/chart-vallenato'
+
+// Baja la imagen desde la app (con la cookie) y devuelve el Blob PNG. Un enlace directo
+// con `download` falla en el teléfono: el gestor de descargas no lleva la sesión y guarda
+// la página HTML de login en vez de la imagen.
+async function bajarPng(url: string): Promise<Blob> {
+  const res = await fetch(url, { credentials: 'include' })
+  const tipo = res.headers.get('content-type') ?? ''
+  if (!res.ok || !tipo.startsWith('image/')) {
+    throw new Error(res.ok ? 'La sesión venció: vuelve a entrar e inténtalo de nuevo' : `Error ${res.status}`)
+  }
+  return new Blob([await res.blob()], { type: 'image/png' })
+}
 
 export type LaminaChart = 'portada' | 'lista'
 export type FormatoChart = 'feed' | 'historia'
@@ -111,19 +128,15 @@ export const chartApi = {
   // Imagen PNG para redes (la sesión viaja por cookie, así que un enlace de descarga basta).
   urlImagen: (semana: string, lamina: LaminaChart, formato: FormatoChart) =>
     `${BASE}/ediciones/${semana}/imagen?lamina=${lamina}&formato=${formato}`,
-  // Baja la imagen desde la app (con la cookie) y devuelve el Blob PNG. Un enlace directo
-  // con `download` falla en el teléfono: el gestor de descargas no lleva la sesión y guarda
-  // la página HTML de login en vez de la imagen.
-  async descargarImagen(semana: string, lamina: LaminaChart, formato: FormatoChart): Promise<Blob> {
-    const res = await fetch(`${BASE}/ediciones/${semana}/imagen?lamina=${lamina}&formato=${formato}`, {
-      credentials: 'include',
-    })
-    const tipo = res.headers.get('content-type') ?? ''
-    if (!res.ok || !tipo.startsWith('image/')) {
-      throw new Error(res.ok ? 'La sesión venció: vuelve a entrar e inténtalo de nuevo' : `Error ${res.status}`)
-    }
-    return new Blob([await res.blob()], { type: 'image/png' })
-  },
+  descargarImagen: (semana: string, lamina: LaminaChart, formato: FormatoChart) =>
+    bajarPng(`${BASE}/ediciones/${semana}/imagen?lamina=${lamina}&formato=${formato}`),
+  // Clásicos que siguen sonando (videos de más de 12 meses; se calculan al pedirlos).
+  clasicos: () => api.get<Clasicos>(`${BASE}/clasicos`),
+  textoClasicos: () => api.get<{ texto: string }>(`${BASE}/clasicos/texto`),
+  urlImagenClasicos: (lamina: LaminaChart, formato: FormatoChart, version = 0) =>
+    `${BASE}/clasicos/imagen?lamina=${lamina}&formato=${formato}&v=${version}`,
+  descargarImagenClasicos: (lamina: LaminaChart, formato: FormatoChart) =>
+    bajarPng(`${BASE}/clasicos/imagen?lamina=${lamina}&formato=${formato}`),
   // Vista previa del Top 10 en vivo (marca de agua, solo se ve; nunca se descarga).
   urlImagenEnVivo: (lamina: LaminaChart, formato: FormatoChart, version = 0) =>
     `${BASE}/en-vivo/imagen?lamina=${lamina}&formato=${formato}&v=${version}`,

@@ -92,9 +92,39 @@ def texto_redes(filas: list[FilaEdicion], semana_fin: date) -> str:
         "¿Cuál es tu favorita de la semana? 👇",
     ]
 
-    etiquetas = ["#RadarVallenato", "#Vallenato", "#PortalVallenato"]
+    partes += ["", _etiquetas(["#RadarVallenato", "#Vallenato", "#PortalVallenato"], top)]
+    return "\n".join(partes)
+
+
+def texto_clasicos(filas: list[FilaEdicion], semana_fin: date) -> str:
+    """Caption for the monthly "Clásicos que siguen sonando" cards."""
+    top = sorted(filas, key=lambda f: f.posicion)[:10]
+    if not top:
+        return ""
+    primero = top[0]
+    quien = f" de {primero.artista}" if primero.artista else ""
+    partes = [
+        "🎶 CLÁSICOS QUE SIGUEN SONANDO · Radar Vallenato",
+        "",
+        f"👑 «{primero.titulo}»{quien} encabeza los clásicos en YouTube.",
+        "",
+        "Canciones subidas hace más de un año que la gente sigue escuchando "
+        f"(vistas {_rango(semana_fin)}):",
+        "",
+        *[_linea(f) for f in top],
+        "",
+        f"📊 Radar Vallenato y todas las noticias del vallenato: {URL_RADAR}",
+        "",
+        "¿Cuál es tu clásico favorito? 👇",
+        "",
+        _etiquetas(["#ClasicosVallenatos", "#Vallenato", "#PortalVallenato"], top),
+    ]
+    return "\n".join(partes)
+
+
+def _etiquetas(base: list[str], top: list[FilaEdicion]) -> str:
+    etiquetas = list(base)
     for f in top[:3]:
         if f.artista and (e := _etiqueta(f.artista)) and e not in etiquetas:
             etiquetas.append(e)
-    partes += ["", " ".join(etiquetas)]
-    return "\n".join(partes)
+    return " ".join(etiquetas)
