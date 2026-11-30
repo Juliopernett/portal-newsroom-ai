@@ -67,6 +67,7 @@ from core.services.chart_alertas import evaluar_reacciones
 from core.services.chart_apoyo import buscar_apoyo
 from core.services.chart_enlaces import pagina_del_artista
 from core.services.chart_semanal_service import (
+    EDICION_TOP,
     Clasicos,
     EdicionPublicadaError,
     calcular_clasicos,
@@ -123,8 +124,12 @@ def _fila_edicion(f: FilaEdicion) -> FilaChartOut:
 
 
 def _fila_publica(f: FilaEdicion, catalogo: dict[str, str]) -> FilaPublicaOut:
+    cancion, interpretes = separar_cancion(f.titulo, f.artista)
     return FilaPublicaOut(
-        **_fila_edicion(f).model_dump(), artista_url=pagina_del_artista(f.artista, catalogo)
+        **_fila_edicion(f).model_dump(),
+        artista_url=pagina_del_artista(f.artista, catalogo),
+        cancion=cancion,
+        interpretes=interpretes,
     )
 
 
@@ -676,7 +681,7 @@ def siguen_sonando_publico(
     """
     _cabeceras_publicas(request, response)
     edicion = _ultima_publicada(uow)
-    lista = calcular_clasicos(uow, edicion.semana_fin) if edicion else None
+    lista = calcular_clasicos(uow, edicion.semana_fin, EDICION_TOP) if edicion else None
     if lista is None or not lista.filas:
         return SiguenSonandoPublicoOut(semana_fin=None, filas=[])
     mapa = catalogo.obtener()

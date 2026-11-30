@@ -47,9 +47,15 @@ class ChartOut(BaseModel):
 
 
 class FilaPublicaOut(FilaChartOut):
-    """A public row: the chart row plus the artist's page on the website, if any."""
+    """A public row: the chart row plus the artist's page on the website, if any.
+
+    `cancion` and `interpretes` are the video title split for display; `titulo`
+    stays as uploaded for the widgets already on the site.
+    """
 
     artista_url: str | None = None
+    cancion: str
+    interpretes: str
 
 
 class ChartPublicoOut(BaseModel):

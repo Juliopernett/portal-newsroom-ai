@@ -18,7 +18,8 @@ Rules:
 - Excluded videos never appear; Shorts/clips are skipped unless pinned.
 - The older uploads have their own list, "Las que siguen sonando"
   (`calcular_clasicos`): one song per artist, computed on demand from the closes
-  of the newest edition. Nothing about it is stored or published on the website.
+  of an edition. Nothing about it is stored; the cards and caption show 10 songs
+  and the website 20.
 - The trend compares with the **previous published** edition.
 """
 
@@ -176,7 +177,9 @@ class Clasicos:
     filas: tuple[FilaEdicion, ...]
 
 
-def calcular_clasicos(uow: UnitOfWork, semana_fin: date | None = None) -> Clasicos | None:
+def calcular_clasicos(
+    uow: UnitOfWork, semana_fin: date | None = None, top: int = CLASICOS_TOP
+) -> Clasicos | None:
     """The older songs people played most in the week of an edition (default: the newest).
 
     Anchored to an edition because one only exists when that week's close was
@@ -218,7 +221,7 @@ def calcular_clasicos(uow: UnitOfWork, semana_fin: date | None = None) -> Clasic
             posicion_anterior=None,
             fijado=False,
         )
-        for i, (v, ganadas, total, _parcial) in enumerate(elegidas[:CLASICOS_TOP], start=1)
+        for i, (v, ganadas, total, _parcial) in enumerate(elegidas[:top], start=1)
     )
     return Clasicos(semana_fin, filas)
 

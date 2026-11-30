@@ -557,6 +557,8 @@ def test_public_older_songs_follow_the_published_edition_only(
     (fila,) = r.json()["filas"]
     assert (fila["posicion"], fila["cancion"], fila["interpretes"]) == (1, "Tema Viejo", "Fulano")
     assert fila["vistas_semana"] == 100
+    publica = unauthenticated_client.get("/chart-vallenato/publico.json").json()["filas"][0]
+    assert publica["cancion"] == publica["titulo"] == "Tema b" and publica["interpretes"] == ""
 
     client.patch("/chart-vallenato/videos/a", json={"excluido": True})
     assert unauthenticated_client.get(ruta).json() == vacio

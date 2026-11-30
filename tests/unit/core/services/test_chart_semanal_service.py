@@ -482,3 +482,16 @@ def test_the_weekly_close_retires_vanished_videos_before_building_the_edition(
     res = cerrar_semana(uow, _LectorQueSeFue({"ido"}), datetime(2026, 11, 14, 5, 5, tzinfo=UTC))
 
     assert res.videos_retirados == 1 and uow.chart.get_video("ido") is None
+
+
+def test_the_website_can_ask_for_more_older_songs_than_the_cards_show(
+    uow: SqlAlchemyUnitOfWork,
+) -> None:
+    ids = [f"v{i:02d}" for i in range(25)]
+    for vid in ids:
+        _video(uow, vid, publicado=datetime(2019, 1, 1, tzinfo=UTC), artista=f"Artista {vid}")
+    _corte(uow, F0, **{vid: 0 for vid in ids})
+    _corte(uow, F1, **{vid: 1000 + i for i, vid in enumerate(ids)})
+
+    assert len(calcular_clasicos(uow, F1).filas) == 10
+    assert len(calcular_clasicos(uow, F1, 20).filas) == 20
