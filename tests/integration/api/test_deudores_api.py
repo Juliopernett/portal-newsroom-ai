@@ -64,3 +64,33 @@ def test_lists_debtors_grouped_with_total_and_age(client: TestClient) -> None:
     assert segundo["dias_mas_antiguo"] == 45
     assert [s["dias_desde_pago"] for s in segundo["saldos"]] == [45, 10]
     assert segundo["cliente"]["telefono"] == "+573001112233"
+
+
+def test_a_reminder_is_noted_once_a_day_and_can_be_undone(client: TestClient) -> None:
+    ana = _cliente(client, "Ana")
+    _pauta(client, ana, "100000", 10)
+    assert client.get("/deudores").json()["deudores"][0]["por_recordar"] is True
+
+    primero = client.post(f"/deudores/{ana}/recordatorios")
+    repetido = client.post(f"/deudores/{ana}/recordatorios")
+
+    assert primero.status_code == 201 and primero.json()["nuevo"] is True
+    assert repetido.json() == {"id": primero.json()["id"], "nuevo": False}
+    deudor = client.get("/deudores").json()["deudores"][0]
+    assert deudor["recordatorios"] == 1 and deudor["por_recordar"] is False
+    assert deudor["ultimo_recordatorio"] == str(now_local().date())
+
+    assert client.delete(f"/deudores/recordatorios/{primero.json()['id']}").status_code == 204
+    deudor = client.get("/deudores").json()["deudores"][0]
+    assert deudor["recordatorios"] == 0 and deudor["ultimo_recordatorio"] is None
+
+
+def test_reminder_errors(client: TestClient) -> None:
+    al_dia = _cliente(client, "Sin deuda")
+    assert client.post(f"/deudores/{al_dia}/recordatorios").status_code == 404
+    assert client.delete("/deudores/recordatorios/no-existe").status_code == 404
+
+
+def test_reminders_require_login(unauthenticated_client: TestClient) -> None:
+    assert unauthenticated_client.post("/deudores/x/recordatorios").status_code == 401
+    assert unauthenticated_client.delete("/deudores/recordatorios/x").status_code == 401

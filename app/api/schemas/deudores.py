@@ -26,6 +26,15 @@ class DeudorOut(BaseModel):
     total_pendiente: Decimal
     dias_mas_antiguo: int
     saldos: list[SaldoPautaOut]
+    recordatorios: int  # how many about this debt
+    ultimo_recordatorio_id: str | None
+    ultimo_recordatorio: date | None
+    por_recordar: bool
+
+
+class RecordatorioOut(BaseModel):
+    id: str
+    nuevo: bool  # False when one had already been noted today
 
 
 class DeudoresOut(BaseModel):

@@ -17,6 +17,10 @@ export interface Deudor {
   total_pendiente: string
   dias_mas_antiguo: number
   saldos: SaldoPauta[]
+  recordatorios: number
+  ultimo_recordatorio_id: string | null
+  ultimo_recordatorio: string | null
+  por_recordar: boolean
 }
 
 export interface Deudores {
@@ -27,4 +31,7 @@ export interface Deudores {
 
 export const deudoresApi = {
   list: () => api.get<Deudores>('/deudores'),
+  recordar: (clientId: string) =>
+    api.post<{ id: string; nuevo: boolean }>(`/deudores/${clientId}/recordatorios`),
+  quitarRecordatorio: (id: string) => api.delete<void>(`/deudores/recordatorios/${id}`),
 }

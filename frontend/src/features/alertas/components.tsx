@@ -86,12 +86,20 @@ export function RenovarButton({ clienteId, label }: { clienteId: string; label: 
   )
 }
 
-export function ContactarButton({ telefono, mensaje }: { telefono: string; mensaje?: string }) {
+export function ContactarButton({
+  telefono,
+  mensaje,
+  onClick,
+}: {
+  telefono: string
+  mensaje?: string
+  onClick?: () => void
+}) {
   const link = waLink(telefono, mensaje)
   if (!link) return null
   return (
     <Button size="sm" asChild>
-      <a href={link} target="_blank" rel="noopener">
+      <a href={link} target="_blank" rel="noopener" onClick={onClick}>
         <Phone /> Contactar
       </a>
     </Button>

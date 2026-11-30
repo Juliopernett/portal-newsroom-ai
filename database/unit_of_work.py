@@ -37,6 +37,9 @@ from database.repositories.plan_pauta_repository import SqlAlchemyPlanPautaRepos
 from database.repositories.publication_request_repository import (
     SqlAlchemyPublicationRequestRepository,
 )
+from database.repositories.recordatorio_cobro_repository import (
+    SqlAlchemyRecordatorioCobroRepository,
+)
 from database.repositories.session_repository import SqlAlchemySessionRepository
 from database.repositories.source_repository import SqlAlchemySourceRepository
 from database.repositories.user_repository import SqlAlchemyUserRepository
@@ -67,6 +70,7 @@ class SqlAlchemyUnitOfWork(UnitOfWork):
         self.informe_links = SqlAlchemyInformeLinkRepository(self._session)
         self.metricas_publicacion = SqlAlchemyMetricaPublicacionRepository(self._session)
         self.chart = SqlAlchemyChartRepository(self._session)
+        self.recordatorios_cobro = SqlAlchemyRecordatorioCobroRepository(self._session)
         self.users = SqlAlchemyUserRepository(self._session)
         self.sessions = SqlAlchemySessionRepository(self._session)
         self.news_candidates = SqlAlchemyNewsCandidateRepository(self._session)
