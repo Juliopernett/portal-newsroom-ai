@@ -624,8 +624,8 @@ function ClasicosSection() {
       <p className="text-xs text-muted-foreground">
         Videos subidos hace más de 12 meses, una canción por artista, ordenados por las vistas de la
         última semana cerrada{semana ? ` (${semana})` : ''}. Pensada para publicar en redes una vez al
-        mes; no aparece en la web. «Excluir» saca el video de todo el Radar y se puede volver a
-        incluir en «Videos seguidos».
+        mes. La página web del Radar usa la semana de la última edición publicada. «Excluir» saca el
+        video de todo el Radar y se puede volver a incluir en «Videos seguidos».
       </p>
       {q.isLoading ? (
         <p className="text-sm text-muted-foreground">Cargando…</p>

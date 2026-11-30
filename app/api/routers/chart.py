@@ -52,6 +52,8 @@ from app.api.schemas.chart import (
     FilaEdicionOut,
     FilaPublicaOut,
     RecoleccionOut,
+    SiguenSonandoFilaOut,
+    SiguenSonandoPublicoOut,
     VideoManualIn,
     VideoPatch,
     VideoSeguidoOut,
@@ -650,6 +652,51 @@ def decidir_video(
     )
 
 
+def _cabeceras_publicas(request: Request, response: Response) -> None:
+    """Cacheable for 15 minutes and readable from the website's own pages only."""
+    origen = request.headers.get("origin", "")
+    response.headers["Cache-Control"] = "public, max-age=900"
+    response.headers["Access-Control-Allow-Origin"] = (
+        origen if origen in _ORIGENES_PUBLICOS else _ORIGENES_PUBLICOS[0]
+    )
+    response.headers["Vary"] = "Origin"
+
+
+@router_publico.get("/siguen-sonando.json", response_model=SiguenSonandoPublicoOut)
+def siguen_sonando_publico(
+    request: Request,
+    response: Response,
+    uow: UnitOfWork = Depends(get_unit_of_work),
+    catalogo: CatalogoArtistas = Depends(get_catalogo_artistas),
+) -> SiguenSonandoPublicoOut:
+    """Older songs still being played, in the week of the last published edition.
+
+    Unauthenticated, like `publico.json`: a draft's week is never shown. A video
+    the editor excludes drops out here as soon as the cache expires.
+    """
+    _cabeceras_publicas(request, response)
+    edicion = _ultima_publicada(uow)
+    lista = calcular_clasicos(uow, edicion.semana_fin) if edicion else None
+    if lista is None or not lista.filas:
+        return SiguenSonandoPublicoOut(semana_fin=None, filas=[])
+    mapa = catalogo.obtener()
+    filas = []
+    for f in lista.filas:
+        cancion, interpretes = separar_cancion(f.titulo, f.artista)
+        filas.append(
+            SiguenSonandoFilaOut(
+                posicion=f.posicion,
+                cancion=cancion,
+                interpretes=interpretes,
+                artista_url=pagina_del_artista(f.artista, mapa),
+                miniatura_url=f.miniatura_url,
+                url=f.url,
+                vistas_semana=f.vistas_semana,
+            )
+        )
+    return SiguenSonandoPublicoOut(semana_fin=lista.semana_fin, filas=filas)
+
+
 @router_publico.get("/publico.json", response_model=ChartPublicoOut)
 def chart_publico(
     request: Request,
@@ -664,12 +711,7 @@ def chart_publico(
     never exposed here.
     """
     edicion = _ultima_publicada(uow)
-    origen = request.headers.get("origin", "")
-    response.headers["Cache-Control"] = "public, max-age=900"
-    response.headers["Access-Control-Allow-Origin"] = (
-        origen if origen in _ORIGENES_PUBLICOS else _ORIGENES_PUBLICOS[0]
-    )
-    response.headers["Vary"] = "Origin"
+    _cabeceras_publicas(request, response)
     mapa = catalogo.obtener() if edicion else {}
     return ChartPublicoOut(
         actualizado=edicion.semana_fin if edicion else None,

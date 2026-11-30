@@ -155,3 +155,18 @@ class EdicionResumenOut(BaseModel):
 
 class EdicionOut(EdicionResumenOut):
     filas_detalle: list[FilaEdicionOut]
+
+
+class SiguenSonandoFilaOut(BaseModel):
+    posicion: int
+    cancion: str
+    interpretes: str
+    artista_url: str | None
+    miniatura_url: str | None
+    url: str
+    vistas_semana: int
+
+
+class SiguenSonandoPublicoOut(BaseModel):
+    semana_fin: date | None
+    filas: list[SiguenSonandoFilaOut]

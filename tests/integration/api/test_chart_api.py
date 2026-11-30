@@ -521,3 +521,42 @@ def test_collect_stores_likes_and_comments(client: TestClient) -> None:
     video_id = client.get("/chart-vallenato").json()["videos"][0]["video_id"]
     snaps = uow.chart.list_snapshots([video_id], desde=datetime(2020, 1, 1).date())[video_id]
     assert snaps[-1].me_gusta and snaps[-1].comentarios
+
+
+def test_public_older_songs_follow_the_published_edition_only(
+    client: TestClient, unauthenticated_client: TestClient
+) -> None:
+    from app.api.dependencies import get_unit_of_work
+    from app.api.main import app
+
+    ruta = "/chart-vallenato/siguen-sonando.json"
+    _sembrar_cortes()
+    gen = app.dependency_overrides[get_unit_of_work]()
+    uow = next(gen)
+    viejo = uow.chart.get_video("a")
+    uow.chart.save_video(
+        replace(
+            viejo,
+            titulo="Fulano - Tema Viejo (Video Oficial)",
+            artista="Fulano",
+            publicado_en=datetime(2019, 1, 1, tzinfo=UTC),
+        )
+    )
+    uow.commit()
+    gen.close()
+    client.post("/chart-vallenato/ediciones/2026-11-13/regenerar")
+    vacio = {"semana_fin": None, "filas": []}
+    assert unauthenticated_client.get(ruta).json() == vacio  # still a draft
+
+    client.post("/chart-vallenato/ediciones/2026-11-13/publicar")
+    r = unauthenticated_client.get(ruta, headers={"Origin": "https://www.portalvallenato.com"})
+
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] == "https://www.portalvallenato.com"
+    assert "max-age=900" in r.headers["cache-control"]
+    (fila,) = r.json()["filas"]
+    assert (fila["posicion"], fila["cancion"], fila["interpretes"]) == (1, "Tema Viejo", "Fulano")
+    assert fila["vistas_semana"] == 100
+
+    client.patch("/chart-vallenato/videos/a", json={"excluido": True})
+    assert unauthenticated_client.get(ruta).json() == vacio

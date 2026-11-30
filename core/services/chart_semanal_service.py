@@ -176,17 +176,18 @@ class Clasicos:
     filas: tuple[FilaEdicion, ...]
 
 
-def calcular_clasicos(uow: UnitOfWork) -> Clasicos | None:
-    """The older songs people played most in the week of the newest edition.
+def calcular_clasicos(uow: UnitOfWork, semana_fin: date | None = None) -> Clasicos | None:
+    """The older songs people played most in the week of an edition (default: the newest).
 
     Anchored to an edition because one only exists when that week's close was
     complete. Returns None while there is no edition yet. Pins belong to the
     weekly chart, so they don't move anything here; excluded videos stay out.
     """
-    ediciones = uow.chart.list_ediciones()
-    if not ediciones:
-        return None
-    semana_fin = ediciones[0].semana_fin
+    if semana_fin is None:
+        ediciones = uow.chart.list_ediciones()
+        if not ediciones:
+            return None
+        semana_fin = ediciones[0].semana_fin
     previo = uow.chart.list_cortes(semana_fin - timedelta(days=7))
     actual = uow.chart.list_cortes(semana_fin)
     limite = momento_corte(semana_fin).astimezone(UTC) - ANTIGUEDAD_MAXIMA
