@@ -367,8 +367,12 @@ def _clasicos_o_404(uow: UnitOfWork) -> Clasicos:
 
 @router.get("/clasicos", response_model=ClasicosOut)
 def obtener_clasicos(uow: UnitOfWork = Depends(get_unit_of_work)) -> ClasicosOut:
-    """Older songs still being played, from the week of the newest edition."""
-    clasicos = calcular_clasicos(uow)
+    """Older songs still being played, from the week of the newest edition.
+
+    Lists as many as the website shows, so the editor can review them all; the
+    cards and the caption use the first 10.
+    """
+    clasicos = calcular_clasicos(uow, top=EDICION_TOP)
     if clasicos is None:
         return ClasicosOut(semana_fin=None, filas_detalle=[])
     return ClasicosOut(
