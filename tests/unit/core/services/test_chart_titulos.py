@@ -94,3 +94,8 @@ def test_a_title_that_never_names_the_artist_is_not_cut() -> None:
 def test_without_artist_or_without_words_nothing_is_lost() -> None:
     assert separar_cancion("La Casa en el Aire (Audio)") == ("La Casa en el Aire", "")
     assert separar_cancion("#vallenato", "Alguien") == ("#vallenato", "Alguien")
+
+
+def test_accents_typed_as_separate_marks_do_not_break_words() -> None:
+    titulo = "CO\u0301MO ADORARTE MENOS - Elder Daya\u0301n"
+    assert separar_cancion(titulo, "Elder Day\u00e1n")[0] == "C\u00f3mo Adorarte Menos"

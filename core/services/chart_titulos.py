@@ -10,6 +10,7 @@ tidied up, never cut: showing too much is better than showing the wrong thing.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from core.services.chart_enlaces import normalizar_nombre
 
@@ -33,6 +34,8 @@ _BORDES = " -–—|:,·"
 
 def separar_cancion(titulo: str, artista: str | None = None) -> tuple[str, str]:
     """(song name, performers) for a video title and the chart's artist (may be empty)."""
+    # Some uploads type accents as separate marks, which would break words apart.
+    titulo = unicodedata.normalize("NFC", titulo)
     artista = (artista or "").strip()
     partes = [p for p in (_limpiar_parte(p) for p in _SEPARADOR.split(_sin_adornos(titulo))) if p]
     if not partes:
