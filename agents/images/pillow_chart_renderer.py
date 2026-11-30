@@ -85,10 +85,10 @@ TITULOS_SEMANA = Titulos(
 )
 TITULOS_CLASICOS = Titulos(
     pildora="VISTAS DEL {rango}",
-    portada=("CLÁSICOS QUE", "SIGUEN SONANDO"),
+    portada=("LAS QUE", "SIGUEN SONANDO"),
     vistas_numero_uno="vistas en la semana",
-    lista="TOP 10 CLÁSICOS",
-    lista_detalle="QUE SIGUEN SONANDO · DEL {rango}",
+    lista="SIGUEN SONANDO",
+    lista_detalle="TOP 10 · HACE MÁS DE UN AÑO · DEL {rango}",
 )
 
 

@@ -57,7 +57,7 @@ function TextoRedes({ semana, clasicos = false }: { semana: string; clasicos?: b
     <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium">
-          Texto para la publicación ({clasicos ? 'clásicos, semana' : 'edición'} {semana})
+          Texto para la publicación ({clasicos ? 'siguen sonando, semana' : 'edición'} {semana})
         </span>
         <div className="flex gap-2">
           {editado?.semana === semana && (
@@ -589,7 +589,7 @@ function ImagenesRedesSection() {
   )
 }
 
-// Clásicos que siguen sonando: videos de más de 12 meses, una canción por artista, con las
+// Las que siguen sonando: videos de más de 12 meses, una canción por artista, con las
 // vistas de la última semana cerrada. Pensada para redes una vez al mes; no sale en la web.
 function ClasicosSection() {
   const qc = useQueryClient()
@@ -609,7 +609,7 @@ function ClasicosSection() {
   const bajar = async (lamina: LaminaChart, fmt: FormatoChart) => {
     try {
       const blob = await chartApi.descargarImagenClasicos(lamina, fmt)
-      await guardarBlob(blob, `clasicos-vallenatos-${q.data?.semana_fin}-${lamina}-${fmt}.png`)
+      await guardarBlob(blob, `siguen-sonando-${q.data?.semana_fin}-${lamina}-${fmt}.png`)
     } catch (e) {
       toast.error(errorMessage(e))
     }
@@ -620,7 +620,7 @@ function ClasicosSection() {
 
   return (
     <section className="flex flex-col gap-3 rounded-lg border border-border p-3">
-      <h3 className="text-sm font-semibold">Clásicos que siguen sonando</h3>
+      <h3 className="text-sm font-semibold">Las que siguen sonando</h3>
       <p className="text-xs text-muted-foreground">
         Videos subidos hace más de 12 meses, una canción por artista, ordenados por las vistas de la
         última semana cerrada{semana ? ` (${semana})` : ''}. Pensada para publicar en redes una vez al
@@ -633,7 +633,7 @@ function ClasicosSection() {
         <p role="alert" className="text-sm text-danger">{errorMessage(q.error)}</p>
       ) : !semana || filas.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Aún no hay clásicos que mostrar: salen cuando exista una edición semanal.
+          Aún no hay canciones que mostrar: salen cuando exista una edición semanal.
         </p>
       ) : (
         <>
@@ -694,7 +694,7 @@ function ClasicosSection() {
                 <img
                   key={`${lamina}-${formato}-${version}`}
                   src={chartApi.urlImagenClasicos(lamina, formato, version)}
-                  alt={lamina === 'portada' ? 'Portada de clásicos' : 'Top 10 de clásicos'}
+                  alt={lamina === 'portada' ? 'Portada de Siguen sonando' : 'Top 10 de Siguen sonando'}
                   className={`w-full rounded-md border border-border bg-muted object-cover ${
                     formato === 'feed' ? 'aspect-[4/5]' : 'aspect-[9/16]'
                   }`}
@@ -805,7 +805,7 @@ export function ChartPanel() {
         tabs={[
           { id: 'edicion', label: 'Edición semanal', count: Object.keys(alertasUltima.data ?? {}).length },
           { id: 'redes', label: 'Imágenes y texto' },
-          { id: 'clasicos', label: 'Clásicos' },
+          { id: 'clasicos', label: 'Siguen sonando' },
           { id: 'vivo', label: 'Top en vivo', count: Object.keys(alertasVivo.data ?? {}).length },
           { id: 'videos', label: 'Videos seguidos' },
           { id: 'config', label: 'Canales y ajustes' },

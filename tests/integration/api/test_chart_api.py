@@ -294,11 +294,11 @@ def test_classics_list_cards_and_caption(client: TestClient) -> None:
     body = client.get("/chart-vallenato/clasicos").json()
     assert body["semana_fin"] == "2026-11-13"
     assert [f["video_id"] for f in body["filas_detalle"]] == ["a"]
-    assert "CLÁSICOS" in client.get("/chart-vallenato/clasicos/texto").json()["texto"]
+    assert "LAS QUE SIGUEN SONANDO" in client.get("/chart-vallenato/clasicos/texto").json()["texto"]
     for lamina in ("portada", "lista"):
         r = client.get(f"/chart-vallenato/clasicos/imagen?lamina={lamina}&formato=historia")
         assert r.status_code == 200 and r.headers["content-type"] == "image/png"
-        assert "clasicos-vallenatos-2026-11-13" in r.headers["content-disposition"]
+        assert "siguen-sonando-2026-11-13" in r.headers["content-disposition"]
 
     client.patch("/chart-vallenato/videos/a", json={"excluido": True})
     assert client.get("/chart-vallenato/clasicos").json()["filas_detalle"] == []

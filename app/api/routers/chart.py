@@ -354,7 +354,7 @@ def imagen_edicion(
 def _clasicos_o_404(uow: UnitOfWork) -> Clasicos:
     clasicos = calcular_clasicos(uow)
     if clasicos is None or not clasicos.filas:
-        raise HTTPException(status_code=404, detail="Aún no hay clásicos que mostrar")
+        raise HTTPException(status_code=404, detail="Aún no hay canciones que mostrar")
     return clasicos
 
 
@@ -388,7 +388,7 @@ def imagen_clasicos(
         uow.colores_marca.get(),
         titulos=TITULOS_CLASICOS,
     )
-    nombre = f"clasicos-vallenatos-{clasicos.semana_fin.isoformat()}-{lamina}-{formato}.png"
+    nombre = f"siguen-sonando-{clasicos.semana_fin.isoformat()}-{lamina}-{formato}.png"
     return Response(
         content=png,
         media_type="image/png",

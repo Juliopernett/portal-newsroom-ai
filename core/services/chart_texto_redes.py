@@ -103,27 +103,26 @@ def texto_redes(filas: list[FilaEdicion], semana_fin: date) -> str:
 
 
 def texto_clasicos(filas: list[FilaEdicion], semana_fin: date) -> str:
-    """Caption for the monthly "Clásicos que siguen sonando" cards."""
+    """Caption for the monthly "Las que siguen sonando" cards."""
     top = sorted(filas, key=lambda f: f.posicion)[:10]
     if not top:
         return ""
     primero = top[0]
     quien = f" de {primero.artista}" if primero.artista else ""
     partes = [
-        "🎶 CLÁSICOS QUE SIGUEN SONANDO · Radar Vallenato",
+        "🎶 LAS QUE SIGUEN SONANDO · Radar Vallenato",
         "",
-        f"👑 «{_cancion(primero)}»{quien} encabeza los clásicos en YouTube.",
+        f"👑 «{_cancion(primero)}»{quien} es la más escuchada en YouTube.",
         "",
-        "Canciones subidas hace más de un año que la gente sigue escuchando "
-        f"(vistas {_rango(semana_fin)}):",
+        f"Salieron hace más de un año y la gente no las suelta (vistas {_rango(semana_fin)}):",
         "",
         *[_linea(f) for f in top],
         "",
         f"📊 Radar Vallenato y todas las noticias del vallenato: {URL_RADAR}",
         "",
-        "¿Cuál es tu clásico favorito? 👇",
+        "¿Cuál no te cansas de escuchar? 👇",
         "",
-        _etiquetas(["#ClasicosVallenatos", "#Vallenato", "#PortalVallenato"], top),
+        _etiquetas(["#SiguenSonando", "#Vallenato", "#PortalVallenato"], top),
     ]
     return "\n".join(partes)
 

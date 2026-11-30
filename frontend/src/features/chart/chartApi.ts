@@ -130,7 +130,7 @@ export const chartApi = {
     `${BASE}/ediciones/${semana}/imagen?lamina=${lamina}&formato=${formato}`,
   descargarImagen: (semana: string, lamina: LaminaChart, formato: FormatoChart) =>
     bajarPng(`${BASE}/ediciones/${semana}/imagen?lamina=${lamina}&formato=${formato}`),
-  // Clásicos que siguen sonando (videos de más de 12 meses; se calculan al pedirlos).
+  // Las que siguen sonando (videos de más de 12 meses; se calculan al pedirlos).
   clasicos: () => api.get<Clasicos>(`${BASE}/clasicos`),
   textoClasicos: () => api.get<{ texto: string }>(`${BASE}/clasicos/texto`),
   urlImagenClasicos: (lamina: LaminaChart, formato: FormatoChart, version = 0) =>

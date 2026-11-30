@@ -16,7 +16,7 @@ Rules:
   classics don't fill the chart every week and don't use up their artist's two
   places. A pinned video ranks whatever its age (the editor's choice).
 - Excluded videos never appear; Shorts/clips are skipped unless pinned.
-- The older uploads have their own list, "Clásicos que siguen sonando"
+- The older uploads have their own list, "Las que siguen sonando"
   (`calcular_clasicos`): one song per artist, computed on demand from the closes
   of the newest edition. Nothing about it is stored or published on the website.
 - The trend compares with the **previous published** edition.
