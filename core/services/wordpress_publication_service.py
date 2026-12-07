@@ -19,7 +19,7 @@ single WordPress draft, still never published automatically.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any
 
 from core.entities.destino_publicacion import CanalPublicacion, DestinoPublicacion
@@ -144,6 +144,17 @@ def clave_portada_solicitud(solicitud_id: str) -> str:
     return f"portadas/solicitud-{solicitud_id}.jpg"
 
 
+_EXTENSIONES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
+
+
+@dataclass(frozen=True)
+class PortadaLista:
+    """A cover the operator already designed: uploaded untouched, never rendered."""
+
+    contenido: bytes
+    content_type: str
+
+
 def preparar_y_crear_borrador(
     destino: DestinoPublicacion,
     solicitud: PublicationRequest,
@@ -155,6 +166,7 @@ def preparar_y_crear_borrador(
     portada: PortadaParaBorrador | None = None,
     portada_renderer: PortadaRenderer | None = None,
     descripcion_foto: str | None = None,
+    portada_lista: PortadaLista | None = None,
 ) -> tuple[DestinoPublicacion, PublicationRequest]:
     """Prepare `solicitud`'s content with AI, then create its WordPress draft.
 
@@ -163,6 +175,9 @@ def preparar_y_crear_borrador(
     uploaded as the featured image and kept in `media_storage` under
     `clave_portada_solicitud`; it takes the place of the first attached image.
     A cover that cannot be rendered aborts before anything is created.
+
+    `portada_lista` is a finished cover: it becomes the featured image exactly as
+    received and wins over `portada` and the attached images.
 
     Single transaction, all-or-nothing, matching the shape
     `crear_borrador` already had: if `cms_publisher` itself fails at any
@@ -224,7 +239,21 @@ def preparar_y_crear_borrador(
                 if nombre and nombre.strip()
             ]
 
-    if portada is not None:
+    if portada_lista is not None:
+        # The download link serves a JPEG; any other format must not leave a stale cover behind.
+        if portada_lista.content_type == "image/jpeg":
+            media_storage.guardar(clave_portada_solicitud(solicitud.id), portada_lista.contenido)
+        else:
+            media_storage.eliminar(clave_portada_solicitud(solicitud.id))
+        extension = _EXTENSIONES.get(portada_lista.content_type, "jpg")
+        content["featured_media"] = cms_publisher.subir_media(
+            portada_lista.contenido,
+            f"portada-{content.get('slug') or solicitud.id}.{extension}",
+            portada_lista.content_type,
+            texto_alternativo(descripcion_foto, str(content["title"])),
+        )
+        imagen = None
+    elif portada is not None:
         if portada_renderer is None:
             raise ValueError("portada_renderer is required when a portada is requested")
         jpeg = portada_renderer.renderizar(

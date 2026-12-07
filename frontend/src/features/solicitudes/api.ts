@@ -164,6 +164,7 @@ export const solicitudesApi = {
     destinoId: string,
     portada: OpcionesPortada | null,
     descripcionFoto: string,
+    portadaLista: File | null = null,
   ) => {
     type Respuesta = {
       destino: DestinoPublicacion
@@ -172,10 +173,12 @@ export const solicitudesApi = {
     }
     const ruta = `/publication-requests/${id}/destinos/${destinoId}/crear-borrador-wordpress`
     const descripcion = descripcionFoto.trim()
-    if (!portada && !descripcion) return api.post<Respuesta>(ruta)
+    if (!portada && !portadaLista && !descripcion) return api.post<Respuesta>(ruta)
     const form = new FormData()
     // La descripción vale también para la imagen adjunta, sin portada.
     if (descripcion) form.append('descripcion_foto', descripcion)
+    // Portada ya diseñada: viaja tal cual, sin plantilla.
+    if (portadaLista) form.append('portada_lista', portadaLista)
     if (!portada) return api.postForm<Respuesta>(ruta, form)
     // Con foto: la portada se arma con el titular elegido (vacío = el de la IA).
     form.append('imagen_base', portada.imagenBase)

@@ -8,6 +8,7 @@ from core.ports.cms_publisher import CMSDraftResult, MediaSubidaCMS
 from core.ports.portada_renderer import SolicitudPortada
 from core.services.candidate_draft_service import PortadaParaBorrador
 from core.services.wordpress_publication_service import (
+    PortadaLista,
     clave_portada_solicitud,
     preparar_y_crear_borrador,
 )
@@ -57,6 +58,7 @@ def _crear(portada: PortadaParaBorrador | None, **extra: Any) -> tuple[Any, ...]
         portada=portada,
         portada_renderer=renderer,
         descripcion_foto=extra.get("descripcion"),
+        portada_lista=extra.get("lista"),
     )
     return cms, renderer, storage
 
@@ -117,3 +119,16 @@ def test_the_framing_reaches_the_renderer() -> None:
     pedida = renderer.pedida
     assert pedida is not None
     assert (pedida.enfoque_x, pedida.enfoque_y, pedida.zoom) == (0.2, 0.8, 1.5)
+
+
+def test_a_ready_made_cover_is_uploaded_untouched() -> None:
+    cms, renderer, storage = _crear(
+        None,
+        lista=PortadaLista(contenido=b"mi-portada", content_type="image/jpeg"),
+        media=[_imagen(publication_request_id="s1")],
+    )
+
+    assert renderer.pedida is None
+    assert len(cms.media_subida) == 1  # only the ready cover, not the attached photo
+    assert "featured_media" in cms.contenido_recibido
+    assert storage.leer(clave_portada_solicitud("s1")) == b"mi-portada"

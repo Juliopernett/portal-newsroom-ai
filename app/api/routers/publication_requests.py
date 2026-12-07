@@ -142,6 +142,7 @@ from core.services.publication_request_service import (
 )
 from core.services.reporte_service import ReporteSolicitud, construir_reporte
 from core.services.wordpress_publication_service import (
+    PortadaLista,
     clave_portada_solicitud,
     preparar_y_crear_borrador,
 )
@@ -401,6 +402,7 @@ def crear_borrador_wordpress(
     enfoque_y: float = Form(0.3, ge=0, le=1),
     zoom: float = Form(1.0, ge=1, le=ZOOM_MAXIMO),
     descripcion_foto: str | None = Form(None, max_length=300),
+    portada_lista: UploadFile | None = File(None),
 ) -> CrearBorradorWordpressOut:
     """Prepare `request_id`'s content with AI, then create its WordPress draft.
 
@@ -425,10 +427,18 @@ def crear_borrador_wordpress(
     empty means "use the draft's headline". Without `imagen_base` the previous
     behaviour holds (first attached image, if any). `descripcion_foto` becomes
     the alt text of whichever image is uploaded (empty = the draft's title).
+    `portada_lista` is an already designed cover: it is uploaded untouched and the
+    template fields are ignored.
     """
     solicitud = uow.publication_requests.get_by_id(request_id)
     if solicitud is None:
         raise HTTPException(status_code=404, detail="PublicationRequest not found")
+    lista = None
+    if portada_lista is not None and portada_lista.filename:
+        lista = PortadaLista(
+            contenido=leer_imagen_subida(portada_lista, "portada"),
+            content_type=portada_lista.content_type or "",
+        )
     portada = None
     if imagen_base is not None and imagen_base.filename:
         portada = PortadaParaBorrador(
@@ -459,6 +469,7 @@ def crear_borrador_wordpress(
         portada=portada,
         portada_renderer=portada_renderer,
         descripcion_foto=descripcion_foto,
+        portada_lista=lista,
     )
     uow.destinos_publicacion.save(con_borrador)
     uow.publication_requests.save(solicitud_actualizada)

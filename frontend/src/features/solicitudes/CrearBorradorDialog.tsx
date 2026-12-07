@@ -25,7 +25,7 @@ import { CampoDescripcionFoto } from '@/features/radar/CampoDescripcionFoto'
 
 // «Crear borrador» de WordPress con la portada opcional: igual que «Crear noticia» del
 // Radar, se sube la foto, se escoge el titular y la portada queda armada de una vez como
-// imagen destacada. Sin foto, el borrador usa la primera imagen adjunta (si hay).
+// imagen destacada. Si la portada ya viene diseñada, se adjunta sin cambios. Sin foto, el borrador usa la primera imagen adjunta (si hay).
 export function CrearBorradorDialog({
   idBase,
   disabled,
@@ -33,11 +33,16 @@ export function CrearBorradorDialog({
 }: {
   idBase: string
   disabled: boolean
-  crear: (portada: OpcionesPortada | null, descripcionFoto: string) => Promise<unknown>
+  crear: (
+    portada: OpcionesPortada | null,
+    descripcionFoto: string,
+    portadaLista: File | null,
+  ) => Promise<unknown>
 }) {
   const [abierto, setAbierto] = useState(false)
   const [pendiente, setPendiente] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [yaLista, setYaLista] = useState(false)
   const [imagenBase, setImagenBase] = useState<File | null>(null)
   const [imagenCirculo, setImagenCirculo] = useState<File | null>(null)
   const [variante, setVariante] = useState<OpcionesPortada['variante']>('noticias')
@@ -51,7 +56,7 @@ export function CrearBorradorDialog({
     setError(null)
     try {
       await crear(
-        imagenBase
+        imagenBase && !yaLista
           ? {
               imagenBase,
               imagenCirculo,
@@ -63,6 +68,7 @@ export function CrearBorradorDialog({
             }
           : null,
         descripcionFoto,
+        yaLista ? imagenBase : null,
       )
       setAbierto(false)
     } catch (e) {
@@ -97,13 +103,18 @@ export function CrearBorradorDialog({
 
         <div className="flex flex-col gap-3 rounded-md border border-border p-3">
           <p className="text-sm font-medium">Portada (opcional)</p>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={yaLista} onChange={(e) => setYaLista(e.target.checked)} />
+            Ya traigo la portada hecha
+          </label>
           <p className="text-xs text-muted-foreground">
-            Sube tu foto y se arma la portada con la plantilla de Portal Vallenato: queda como
-            imagen destacada del borrador y la puedes bajar para redes. Sin foto, el borrador usa
-            la primera imagen adjunta de la solicitud, si la hay.
+            {yaLista
+              ? 'Tu imagen se sube tal cual como imagen destacada del borrador, sin plantilla ni recortes.'
+              : 'Sube tu foto y se arma la portada con la plantilla de Portal Vallenato: queda como imagen destacada del borrador y la puedes bajar para redes.'}{' '}
+            Sin imagen, el borrador usa la primera adjunta de la solicitud, si la hay.
           </p>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`portada-foto-${idBase}`}>Foto base</Label>
+            <Label htmlFor={`portada-foto-${idBase}`}>{yaLista ? 'Portada lista' : 'Foto base'}</Label>
             <Input
               id={`portada-foto-${idBase}`}
               type="file"
@@ -119,7 +130,7 @@ export function CrearBorradorDialog({
             value={descripcionFoto}
             onChange={setDescripcionFoto}
           />
-          {imagenBase && (
+          {imagenBase && !yaLista && (
             <>
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1.5">

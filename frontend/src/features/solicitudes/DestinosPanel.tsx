@@ -162,11 +162,19 @@ function DestinoRow({
     mutationFn: ({
       portada,
       descripcionFoto,
+      portadaLista,
     }: {
       portada: OpcionesPortada | null
       descripcionFoto: string
+      portadaLista: File | null
     }) =>
-      solicitudesApi.crearBorradorWordpress(solicitudId, destino.id, portada, descripcionFoto),
+      solicitudesApi.crearBorradorWordpress(
+        solicitudId,
+        destino.id,
+        portada,
+        descripcionFoto,
+        portadaLista,
+      ),
     onSuccess: (data) => {
       // La IA prepara el texto antes de crear el borrador (2026-08-21) —
       // si no estuvo disponible, el borrador igual se crea con el texto
@@ -348,7 +356,7 @@ function DestinoRow({
             <button
               type="button"
               className="text-xs text-brand underline"
-              title="JPEG de la portada armada, listo para Instagram y Facebook (solo si se armó al crear el borrador)"
+              title="JPEG de la portada armada, listo para Instagram y Facebook (solo si se armó o adjuntó en JPG al crear el borrador)"
               onClick={() => void descargarArchivo(`/publication-requests/${solicitudId}/portada.jpg`, `portada-${solicitudId}.jpg`)}
             >
               Descargar portada (JPG)
@@ -361,8 +369,8 @@ function DestinoRow({
           <CrearBorradorDialog
             idBase={destino.id}
             disabled={acting}
-            crear={(portada, descripcionFoto) =>
-              crearBorradorMutation.mutateAsync({ portada, descripcionFoto })
+            crear={(portada, descripcionFoto, portadaLista) =>
+              crearBorradorMutation.mutateAsync({ portada, descripcionFoto, portadaLista })
             }
           />
         )}
