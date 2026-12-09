@@ -285,6 +285,55 @@ def test_cerrar_si_completa_sets_fecha_cierre_when_complete() -> None:
     assert resultado.fecha_cierre is not None
 
 
+def test_cerrar_si_completa_usa_la_hora_del_ultimo_destino_publicado() -> None:
+    web = datetime(2026, 12, 8, 9, 0, tzinfo=UTC)
+    facebook = datetime(2026, 12, 8, 15, 30, tzinfo=UTC)
+    instagram = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
+    destinos = [
+        _destino(estado=EstadoDestino.PUBLICADO, fecha_publicacion=web),
+        _destino(
+            canal=CanalPublicacion.FACEBOOK,
+            estado=EstadoDestino.PUBLICADO,
+            fecha_publicacion=facebook,
+            url_publicacion="https://facebook.com/x",
+        ),
+        _destino(
+            canal=CanalPublicacion.INSTAGRAM,
+            estado=EstadoDestino.PUBLICADO,
+            fecha_publicacion=instagram,
+            url_publicacion="https://instagram.com/x",
+        ),
+    ]
+
+    resultado = cerrar_si_completa(_solicitud(), destinos)
+
+    assert resultado.fecha_publicacion_real == facebook
+
+
+def test_cerrar_si_completa_ignora_destinos_cancelados_en_la_hora_real() -> None:
+    web = datetime(2026, 12, 8, 9, 0, tzinfo=UTC)
+    destinos = [
+        _destino(estado=EstadoDestino.PUBLICADO, fecha_publicacion=web),
+        _destino(canal=CanalPublicacion.FACEBOOK, estado=EstadoDestino.CANCELADO),
+    ]
+
+    resultado = cerrar_si_completa(_solicitud(), destinos)
+
+    assert resultado.fecha_publicacion_real == web
+
+
+def test_reabrir_si_incompleta_limpia_la_hora_real() -> None:
+    web = datetime(2026, 12, 8, 9, 0, tzinfo=UTC)
+    cerrada = cerrar_si_completa(
+        _solicitud(), [_destino(estado=EstadoDestino.PUBLICADO, fecha_publicacion=web)]
+    )
+
+    reabierta = reabrir_si_incompleta(cerrada, [_destino(estado=EstadoDestino.CANCELADO)])
+
+    assert reabierta.fecha_cierre is None
+    assert reabierta.fecha_publicacion_real is None
+
+
 def test_cerrar_si_completa_accepts_explicit_fecha_cierre() -> None:
     solicitud = _solicitud()
     destinos = [

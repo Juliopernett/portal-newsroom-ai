@@ -86,6 +86,7 @@ class PublicationRequestOut(BaseModel):
     prioridad_manual: bool
     observaciones: str | None
     fecha_cierre: datetime | None
+    fecha_publicacion_real: datetime | None = None
     # --- Preparación editorial con IA (Sprint 2026-08-21) — solo lectura,
     # nunca fijados por el cliente; ver PublicationRequestCreate/Update. ---
     contenido_editorial: str | None

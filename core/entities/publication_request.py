@@ -97,6 +97,11 @@ class PublicationRequest:
     prioridad_manual: bool = False
     observaciones: str | None = None
     fecha_cierre: datetime | None = None
+    # Hora real en que salió la última publicación de la solicitud (la más
+    # tardía de sus destinos publicados). Solo se llena en solicitudes que se
+    # cierran desde que existe este campo; las anteriores quedan en None y
+    # las métricas usan su `fecha_cierre`.
+    fecha_publicacion_real: datetime | None = None
     # --- Preparación editorial con IA (Sprint 2026-08-21) ---
     # `texto` above stays forever the untouched contenido_original; these
     # fields hold the IA's proposal, kept in a clean separate namespace so

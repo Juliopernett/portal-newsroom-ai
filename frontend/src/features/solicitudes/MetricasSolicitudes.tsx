@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, Clock, DollarSign, Inbox, Target } from 'lucide-react'
 
 import type { Pauta } from '@/features/contratos/api'
-import { formatMoneda, fechaNegocioISO } from '@/lib/format'
+import { formatMoneda, fechaNegocioISO, sumarDiasFecha } from '@/lib/format'
 import type { Solicitud } from './api'
 import { formatHoras, horasEnEspera, scoreSolicitud } from './utils'
 
@@ -45,17 +45,26 @@ export function MetricasSolicitudes({
   }, 0)
 
   const hoyStr = fechaNegocioISO()
-  // "Hoy" se mide por fecha_cierre (el momento en que la solicitud quedó
-  // publicada), no por fecha_recepcion — una solicitud recibida ayer y
-  // publicada hoy cuenta hoy.
-  const publicadasHoyList = publicadas.filter(
-    (s) => s.fecha_cierre && fechaNegocioISO(s.fecha_cierre) === hoyStr,
-  )
+  const ayerStr = sumarDiasFecha(hoyStr, -1)
+  // "Hoy"/"ayer" se miden por la hora real en que salió la última publicación
+  // (fecha_publicacion_real) y, en las solicitudes cerradas antes de que
+  // existiera ese campo, por fecha_cierre — no por fecha_recepcion: una
+  // solicitud recibida ayer y publicada hoy cuenta hoy.
+  const fechaPublicada = (s: Solicitud) => s.fecha_publicacion_real ?? s.fecha_cierre
+  const publicadasEn = (dia: string) =>
+    publicadas.filter((s) => {
+      const f = fechaPublicada(s)
+      return f && fechaNegocioISO(f) === dia
+    })
+  const valorDe = (lista: Solicitud[]) =>
+    lista.reduce((acc, s) => {
+      const pauta = pautaDe(s)
+      return acc + (pauta ? Number(pauta.peso_comercial) : 0)
+    }, 0)
+  const publicadasHoyList = publicadasEn(hoyStr)
   const publicadasHoy = publicadasHoyList.length
-  const valorPublicadoHoy = publicadasHoyList.reduce((acc, s) => {
-    const pauta = pautaDe(s)
-    return acc + (pauta ? Number(pauta.peso_comercial) : 0)
-  }, 0)
+  const valorPublicadoHoy = valorDe(publicadasHoyList)
+  const valorPublicadoAyer = valorDe(publicadasEn(ayerStr))
 
   const horasPendientes = pendientes.map((s) => horasEnEspera(s.fecha_recepcion))
   const tiempoPromedio =
@@ -64,11 +73,12 @@ export function MetricasSolicitudes({
   const criticas = pendientes.filter((s) => scoreSolicitud(s, pautaDe(s), horasEnEspera(s.fecha_recepcion)).emoji === '🔥').length
 
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
       <StatTile icon={Inbox} valor={pendientes.length} label="Pendientes" />
       <StatTile icon={Target} valor={premiumPendientes} label="Premium pendientes" />
       <StatTile icon={CheckCircle2} valor={publicadasHoy} label="Publicadas hoy" />
       <StatTile icon={DollarSign} valor={formatMoneda(valorPublicadoHoy)} label="Valor publicado hoy" />
+      <StatTile icon={DollarSign} valor={formatMoneda(valorPublicadoAyer)} label="Valor publicado ayer" />
       <StatTile icon={DollarSign} valor={formatMoneda(valorPendiente)} label="Valor pendiente por publicar" />
       <StatTile
         icon={Clock}

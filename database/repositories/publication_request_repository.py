@@ -33,6 +33,7 @@ def _to_model(solicitud: PublicationRequest) -> PublicationRequestModel:
         prioridad_manual=solicitud.prioridad_manual,
         observaciones=solicitud.observaciones,
         fecha_cierre=solicitud.fecha_cierre,
+        fecha_publicacion_real=solicitud.fecha_publicacion_real,
         contenido_editorial=solicitud.contenido_editorial,
         entradilla_editorial=solicitud.entradilla_editorial,
         titulo_editorial=solicitud.titulo_editorial,
@@ -63,6 +64,9 @@ def _to_domain(model: PublicationRequestModel) -> PublicationRequest:
     fecha_cierre = model.fecha_cierre
     if fecha_cierre is not None and fecha_cierre.tzinfo is None:
         fecha_cierre = fecha_cierre.replace(tzinfo=UTC)
+    fecha_publicacion_real = model.fecha_publicacion_real
+    if fecha_publicacion_real is not None and fecha_publicacion_real.tzinfo is None:
+        fecha_publicacion_real = fecha_publicacion_real.replace(tzinfo=UTC)
     return PublicationRequest(
         id=model.id,
         pauta_id=model.pauta_id,
@@ -74,6 +78,7 @@ def _to_domain(model: PublicationRequestModel) -> PublicationRequest:
         prioridad_manual=model.prioridad_manual,
         observaciones=model.observaciones,
         fecha_cierre=fecha_cierre,
+        fecha_publicacion_real=fecha_publicacion_real,
         contenido_editorial=model.contenido_editorial,
         entradilla_editorial=model.entradilla_editorial,
         titulo_editorial=model.titulo_editorial,

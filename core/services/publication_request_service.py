@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from core.entities.destino_publicacion import DestinoPublicacion
+from core.entities.destino_publicacion import DestinoPublicacion, EstadoDestino
 from core.entities.publication_request import (
     EstadoPreparacionIA,
     PublicationRequest,
@@ -147,7 +147,7 @@ def reabrir_si_incompleta(
     """
     if solicitud.fecha_cierre is None or esta_completa(destinos):
         return solicitud
-    return replace(solicitud, fecha_cierre=None)
+    return replace(solicitud, fecha_cierre=None, fecha_publicacion_real=None)
 
 
 def cerrar_si_completa(
@@ -171,4 +171,17 @@ def cerrar_si_completa(
         return solicitud
     if not esta_completa(destinos):
         return solicitud
-    return replace(solicitud, fecha_cierre=fecha_cierre or datetime.now(UTC))
+    publicadas = [
+        d.fecha_publicacion
+        if d.fecha_publicacion.tzinfo
+        else d.fecha_publicacion.replace(tzinfo=UTC)
+        for d in destinos
+        if d.estado is EstadoDestino.PUBLICADO and d.fecha_publicacion is not None
+    ]
+    return replace(
+        solicitud,
+        fecha_cierre=fecha_cierre or datetime.now(UTC),
+        # La hora real es la del último destino que salió (web, Facebook o
+        # Instagram); si ninguno trae fecha, queda vacía y se usa fecha_cierre.
+        fecha_publicacion_real=max(publicadas) if publicadas else None,
+    )

@@ -37,6 +37,9 @@ class DestinoPublicacionConfirmarPublicacion(BaseModel):
 
     url_publicacion: str | None = None
     meta_post_id: str | None = None
+    # Hora real de la publicación en la red, cuando se eligió del selector de
+    # posts recientes. Un enlace pegado a mano no la trae: se usa la hora actual.
+    fecha_publicacion: datetime | None = None
 
 
 class DestinoPublicacionCorregirEnlace(BaseModel):

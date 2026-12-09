@@ -20,6 +20,8 @@ export interface Solicitud {
   prioridad_manual: boolean
   observaciones: string | null
   fecha_cierre: string | null
+  // Hora real de la última publicación; vacía en las solicitudes cerradas antes de este campo.
+  fecha_publicacion_real?: string | null
   contenido_editorial: string | null
   entradilla_editorial: string | null
   titulo_editorial: string | null
@@ -205,12 +207,14 @@ export const solicitudesApi = {
     destinoId: string,
     urlPublicacion: string | null,
     metaPostId?: string | null,
+    fechaPublicacion?: string | null,
   ) =>
     api.post<DestinoPublicacion>(
       `/publication-requests/${id}/destinos/${destinoId}/confirmar-publicacion`,
       {
         ...(urlPublicacion ? { url_publicacion: urlPublicacion } : {}),
         ...(metaPostId ? { meta_post_id: metaPostId } : {}),
+        ...(fechaPublicacion ? { fecha_publicacion: fechaPublicacion } : {}),
       },
     ),
   // Publicación que salió mal y ya se bajó de la red a mano: pasa a «cancelado» (queda el

@@ -50,6 +50,9 @@ class PublicationRequestModel(Base):
     prioridad_manual: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     observaciones: Mapped[str | None] = mapped_column(String, nullable=True)
     fecha_cierre: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    fecha_publicacion_real: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     contenido_editorial: Mapped[str | None] = mapped_column(String, nullable=True)
     entradilla_editorial: Mapped[str | None] = mapped_column(String, nullable=True)
     titulo_editorial: Mapped[str | None] = mapped_column(String, nullable=True)

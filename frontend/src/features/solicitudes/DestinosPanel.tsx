@@ -153,6 +153,8 @@ function DestinoRow({
 }) {
   const [url, setUrl] = useState('')
   const [metaPostId, setMetaPostId] = useState<string | null>(null)
+  // Hora real del post elegido del selector (un enlace pegado a mano no la trae).
+  const [fechaPostElegido, setFechaPostElegido] = useState<string | null>(null)
   const [editandoEnlace, setEditandoEnlace] = useState(false)
   const [enlaceCorregido, setEnlaceCorregido] = useState('')
   const [metaPostIdCorregido, setMetaPostIdCorregido] = useState<string | null>(null)
@@ -192,7 +194,13 @@ function DestinoRow({
 
   const confirmarMutation = useMutation({
     mutationFn: () =>
-      solicitudesApi.confirmarDestino(solicitudId, destino.id, url.trim() || null, metaPostId),
+      solicitudesApi.confirmarDestino(
+        solicitudId,
+        destino.id,
+        url.trim() || null,
+        metaPostId,
+        fechaPostElegido,
+      ),
     onSuccess: () => {
       toast.success('Destino confirmado.')
       onChanged()
@@ -391,6 +399,7 @@ function DestinoRow({
           onChange={(e) => {
             setUrl(e.target.value)
             setMetaPostId(null)
+            setFechaPostElegido(null)
           }}
         />
         <PostsRecientesPicker
@@ -399,6 +408,7 @@ function DestinoRow({
           onElegir={(post) => {
             setUrl(post.permalink)
             setMetaPostId(post.id)
+            setFechaPostElegido(post.fecha_publicacion)
           }}
         />
         <Button size="sm" disabled={acting} onClick={() => confirmarMutation.mutate()}>

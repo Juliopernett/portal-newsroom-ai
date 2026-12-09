@@ -534,6 +534,7 @@ def confirmar_publicacion_destino(
         registrado_por_user_id=current_user.id,
         url_publicacion=payload.url_publicacion,
         meta_post_id=payload.meta_post_id,
+        fecha_publicacion=payload.fecha_publicacion,
     )
     destinos_actualizados = [publicado if d.id == destino_id else d for d in destinos]
     cerrada = cerrar_si_completa(solicitud, destinos_actualizados)
