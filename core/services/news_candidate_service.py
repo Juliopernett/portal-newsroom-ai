@@ -8,10 +8,74 @@ instance via `dataclasses.replace`, never mutates the one passed in.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Sequence
 from dataclasses import replace
+from uuid import uuid4
 
-from core.entities.news_candidate import EstadoNewsCandidate, NewsCandidate
+from core.entities.extracted_content import ExtractedContent
+from core.entities.news_candidate import (
+    EstadoNewsCandidate,
+    EstadoResolucionFuente,
+    NewsCandidate,
+)
+
+# A note that did not come from a scanned source but from the editor (a press
+# release received by email, say). Its `url` is not a web address: it carries
+# this prefix so nothing tries to open, resolve or credit it as a link.
+PREFIJO_URL_MANUAL = "manual:"
+FUENTE_MANUAL_POR_DEFECTO = "Comunicado de prensa"
+MIN_CARACTERES_NOTICIA_MANUAL = 200
+_MAX_RESUMEN = 300
+
+
+def es_manual(candidato: NewsCandidate) -> bool:
+    """Return whether `candidato` was typed in by the editor rather than discovered."""
+    return candidato.url.startswith(PREFIJO_URL_MANUAL)
+
+
+def hash_noticia_manual(titulo: str, texto: str) -> str:
+    """Fingerprint of a pasted note: the same title+text is never added twice."""
+    huella = "|".join((" ".join(titulo.lower().split()), " ".join(texto.lower().split())))
+    return hashlib.sha256(huella.encode("utf-8")).hexdigest()
+
+
+def crear_candidato_manual(titulo: str, texto: str, fuente: str | None = None) -> NewsCandidate:
+    """Build a candidate from a note the editor pasted (press release, tip, email).
+
+    It is born already "prepared" (`extracted_content` filled), so the usual
+    flow applies from there: editorial AI rewrite -> WordPress *draft*. The
+    draft's credit line names `fuente` and carries no link (there is none).
+
+    Raises `ValueError` if the title is empty or the text is too short.
+    """
+    titulo = " ".join(titulo.split())
+    cuerpo = texto.strip()
+    nombre = " ".join((fuente or "").split()) or FUENTE_MANUAL_POR_DEFECTO
+    if not titulo:
+        raise ValueError("El título no puede estar vacío")
+    if len(cuerpo) < MIN_CARACTERES_NOTICIA_MANUAL:
+        raise ValueError(
+            f"El texto es muy corto (mínimo {MIN_CARACTERES_NOTICIA_MANUAL} caracteres)"
+        )
+    id_ = str(uuid4())
+    url = f"{PREFIJO_URL_MANUAL}{id_}"
+    resumen = " ".join(cuerpo.split())
+    if len(resumen) > _MAX_RESUMEN:
+        resumen = resumen[: _MAX_RESUMEN - 1].rstrip() + "…"
+    return NewsCandidate(
+        id=id_,
+        source=nombre,
+        title=titulo,
+        url=url,
+        summary=resumen,
+        hash=hash_noticia_manual(titulo, cuerpo),
+        metadata={"origen": "manual"},
+        estado_resolucion=EstadoResolucionFuente.RESUELTA,
+        extracted_content=ExtractedContent(
+            title=titulo, body=cuerpo, source_url=url, site_name=nombre
+        ),
+    )
 
 
 def guardar(candidato: NewsCandidate) -> NewsCandidate:

@@ -563,3 +563,45 @@ def test_a_candidate_with_pasted_text_can_become_a_draft(
 
     assert response.status_code == 200
     assert response.json()["estado"] == "procesado"
+
+
+def test_agregar_noticia_manual_enters_the_radar_ready_for_crear_noticia(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/discovery/manual",
+        json={
+            "titulo": " Convenio con la UNAD ",
+            "texto": _TEXTO_LARGO,
+            "fuente": "Fundación Cocha",
+        },
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["title"] == "Convenio con la UNAD"
+    assert body["source"] == "Fundación Cocha"
+    assert body["estado"] == "nuevo"
+    assert body["url"].startswith("manual:")
+    assert body["extracted_content"]["body"] == _TEXTO_LARGO.strip()
+    assert [c["id"] for c in client.get("/discovery").json()] == [body["id"]]
+
+
+def test_agregar_noticia_manual_rejects_short_text_and_duplicates(client: TestClient) -> None:
+    payload = {"titulo": "Convenio", "texto": _TEXTO_LARGO}
+
+    assert (
+        client.post("/discovery/manual", json={"titulo": "x", "texto": "corto"}).status_code == 422
+    )
+    assert client.post("/discovery/manual", json=payload).status_code == 201
+    assert client.post("/discovery/manual", json=payload).status_code == 409
+
+
+def test_agregar_noticia_manual_requires_authentication(
+    unauthenticated_client: TestClient,
+) -> None:
+    response = unauthenticated_client.post(
+        "/discovery/manual", json={"titulo": "Convenio", "texto": _TEXTO_LARGO}
+    )
+
+    assert response.status_code == 401

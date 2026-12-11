@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, RefreshCw, Rss, ScanSearch, Search, Trash2 } from 'lucide-react'
+import { Loader2, Plus, RefreshCw, Rss, ScanSearch, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { errorMessage } from '@/api/client'
@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SelectNative } from '@/components/ui/select-native'
 import { fuentesApi, radarApi } from './api'
+import { AgregarNoticiaPanel } from './AgregarNoticiaPanel'
 import { FuentesPanel } from './FuentesPanel'
 import { MetricasRadar } from './MetricasRadar'
 import { RadarCandidateCard } from './RadarCandidateCard'
@@ -38,6 +39,7 @@ export function RadarPage() {
   const [busqueda, setBusqueda] = useState('')
   const [fuente, setFuente] = useState('')
   const [mostrarFuentes, setMostrarFuentes] = useState(false)
+  const [agregarAbierto, setAgregarAbierto] = useState(false)
   const [incluirAntiguos, setIncluirAntiguos] = useState(false)
 
   // Trae los candidatos una vez — igual que Solicitudes con su cola de
@@ -149,6 +151,15 @@ export function RadarPage() {
           <Button
             variant="outline"
             size="sm"
+            title="Una noticia que te llegó por correo o por otra vía"
+            onClick={() => setAgregarAbierto((v) => !v)}
+            aria-pressed={agregarAbierto}
+          >
+            <Plus /> Agregar noticia
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => setMostrarFuentes((v) => !v)}
             aria-pressed={mostrarFuentes}
           >
@@ -178,6 +189,8 @@ export function RadarPage() {
           </Button>
         </div>
       </div>
+
+      {agregarAbierto && <AgregarNoticiaPanel onAgregada={() => setAgregarAbierto(false)} />}
 
       {mostrarFuentes && <FuentesPanel />}
 

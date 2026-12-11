@@ -37,6 +37,7 @@ from core.services.editorial_ai_service import (
     EditorialAIError,
     generar_contenido_editorial_desde_texto,
 )
+from core.services.news_candidate_service import es_manual
 from shared.logger import get_logger
 
 logger = get_logger(__name__)
@@ -81,6 +82,8 @@ def _pie_de_fuente(candidato: NewsCandidate) -> str:
     contenido = candidato.extracted_content
     assert contenido is not None
     nombre = contenido.site_name or candidato.source
+    if es_manual(candidato):  # a press release: there is no page to link to
+        return f"<p>Fuente: {escape(nombre)}</p>"
     enlace = escape(contenido.source_url)
     return f'<p>Fuente: <a href="{enlace}" rel="nofollow noopener">{escape(nombre)}</a></p>'
 

@@ -66,6 +66,7 @@ from core.services.candidate_draft_service import (
     sincronizar_estado_wordpress,
 )
 from core.services.news_candidate_service import (
+    crear_candidato_manual,
     descartar,
     guardar,
     ordenar_para_revision,
@@ -229,6 +230,34 @@ def descartar_lote(
         descartados += 1
     uow.commit()
     return DescarteLoteOut(descartados=descartados, omitidos=len(set(payload.ids)) - descartados)
+
+
+class NoticiaManualIn(BaseModel):
+    titulo: str = Field(min_length=1, max_length=300)
+    texto: str = Field(min_length=1, max_length=60_000)
+    fuente: str | None = Field(default=None, max_length=36)
+
+
+@router.post("/manual", response_model=NewsCandidateOut, status_code=201)
+def agregar_noticia_manual(
+    payload: NoticiaManualIn, uow: UnitOfWork = Depends(get_unit_of_work)
+) -> NewsCandidate:
+    """Add a note the editor received (press release, tip, email) to the Radar.
+
+    Not a pauta, not a client: just something worth covering. It enters the
+    Radar already prepared, so the editor goes straight to "Crear noticia"
+    (editorial AI -> WordPress draft, never published). 422 if the text is too
+    short; 409 if that same note was already added.
+    """
+    try:
+        candidato = crear_candidato_manual(payload.titulo, payload.texto, payload.fuente)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if uow.news_candidates.existing_hashes([candidato.hash]):
+        raise HTTPException(status_code=409, detail="Esa noticia ya fue agregada al Radar")
+    uow.news_candidates.save(candidato)
+    uow.commit()
+    return candidato
 
 
 @router.post("/{candidate_id}/crear-noticia", response_model=NewsCandidateOut)

@@ -163,6 +163,8 @@ export function RadarCandidateCard({
     prepararMutation.isPending ||
     textoManualMutation.isPending
   const esTerminal = candidato.estado === 'procesado'
+  // Una noticia agregada a mano (comunicado, correo): no hay enlace que abrir ni fuente que resolver.
+  const esManual = candidato.url.startsWith('manual:')
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
@@ -198,7 +200,9 @@ export function RadarCandidateCard({
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
-        {candidato.estado_resolucion === 'resuelta' && candidato.url_fuente_original ? (
+        {esManual ? (
+          <span className="text-xs text-muted-foreground">Agregada por ti — sin enlace de fuente</span>
+        ) : candidato.estado_resolucion === 'resuelta' && candidato.url_fuente_original ? (
           <a
             href={candidato.url_fuente_original}
             target="_blank"
@@ -214,15 +218,17 @@ export function RadarCandidateCard({
           <span className="text-xs text-muted-foreground">Fuente pendiente de resolver</span>
         )}
 
-        <a
-          href={candidato.url}
-          target="_blank"
-          rel="noopener"
-          title="Enlace de Google Noticias — puede no ser la URL del medio original"
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground underline"
-        >
-          <ExternalLink className="size-3.5" /> Ver descubrimiento
-        </a>
+        {!esManual && (
+          <a
+            href={candidato.url}
+            target="_blank"
+            rel="noopener"
+            title="Enlace de Google Noticias — puede no ser la URL del medio original"
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground underline"
+          >
+            <ExternalLink className="size-3.5" /> Ver descubrimiento
+          </a>
+        )}
 
         {candidato.wp_url && (
           <a
@@ -260,15 +266,17 @@ export function RadarCandidateCard({
 
         {!esTerminal && (
           <>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={isActing}
-              onClick={() => prepararMutation.mutate()}
-            >
-              {prepararMutation.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />}
-              {prepararMutation.isPending ? 'Preparando…' : 'Preparar noticia'}
-            </Button>
+            {!esManual && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isActing}
+                onClick={() => prepararMutation.mutate()}
+              >
+                {prepararMutation.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                {prepararMutation.isPending ? 'Preparando…' : 'Preparar noticia'}
+              </Button>
+            )}
 
             {!candidato.extracted_content && (
               <Button
