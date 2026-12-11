@@ -10,6 +10,7 @@ and never touches `core.entities`/`core.services` beyond what
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends
 
@@ -19,10 +20,13 @@ from app.api.schemas.dashboard import (
     DashboardAlertasOut,
     DashboardResumenOut,
     RankingComercialOut,
+    RenovacionesOut,
+    RenovacionOut,
     RentabilidadMensualOut,
 )
 from app.api.schemas.publication_request import PublicationRequestOut
 from core.analytics import AnalyticsService, rango_por_defecto, rentabilidad_mensual
+from core.analytics.renovaciones import RenovacionItem, renovaciones_pendientes
 from core.clock import now_local
 from core.ports.unit_of_work import UnitOfWork
 
@@ -109,6 +113,31 @@ def get_ranking(uow: UnitOfWork = Depends(get_unit_of_work)) -> list[RankingCome
         )
         for item in analytics.ranking_comercial()
     ]
+
+
+@router.get("/renovaciones", response_model=RenovacionesOut)
+def get_renovaciones(uow: UnitOfWork = Depends(get_unit_of_work)) -> RenovacionesOut:
+    """Time-package clients about to lapse (30 days) and those that lapsed unrenewed (60 days)."""
+    resumen = renovaciones_pendientes(
+        uow.clients.list_all(), uow.pautas.list_all(), now_local().date()
+    )
+
+    def _fila(item: RenovacionItem) -> RenovacionOut:
+        return RenovacionOut(
+            cliente=ClientOut.model_validate(item.cliente),
+            pauta_id=item.pauta_id,
+            tipo=item.tipo,
+            fecha_fin=item.fecha_fin,
+            dias=item.dias,
+            valor=item.valor,
+        )
+
+    return RenovacionesOut(
+        proximas=[_fila(i) for i in resumen.proximas],
+        vencidas=[_fila(i) for i in resumen.vencidas],
+        valor_proximas=sum((i.valor for i in resumen.proximas), Decimal("0")),
+        valor_vencidas=sum((i.valor for i in resumen.vencidas), Decimal("0")),
+    )
 
 
 @router.get("/rentabilidad", response_model=list[RentabilidadMensualOut])

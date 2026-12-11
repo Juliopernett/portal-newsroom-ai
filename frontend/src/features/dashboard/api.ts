@@ -1,5 +1,7 @@
 import { api } from '@/api/client'
 import type { DashboardAlertas, RankingComercialItem } from '@/features/alertas/api'
+import type { Client } from '@/features/clientes/api'
+import type { PautaTipo } from '@/features/contratos/api'
 
 export interface DashboardResumen {
   clientes_activos: number
@@ -21,8 +23,27 @@ export interface RentabilidadMensual {
   rentabilidad: string
 }
 
+export interface Renovacion {
+  cliente: Client
+  pauta_id: string
+  tipo: PautaTipo
+  fecha_fin: string
+  /** Días hasta que vence (0 = hoy); negativo = venció hace tantos días. */
+  dias: number
+  /** Lo que pagó por esa pauta: lo que valdría renovarla. */
+  valor: string
+}
+
+export interface Renovaciones {
+  proximas: Renovacion[]
+  vencidas: Renovacion[]
+  valor_proximas: string
+  valor_vencidas: string
+}
+
 export const dashboardApi = {
   resumen: () => api.get<DashboardResumen>('/dashboard/resumen'),
+  renovaciones: () => api.get<Renovaciones>('/dashboard/renovaciones'),
   alertas: () => api.get<DashboardAlertas>('/dashboard/alertas'),
   ranking: () => api.get<RankingComercialItem[]>('/dashboard/ranking'),
   // desde/hasta default to the last 12 calendar months on the backend

@@ -15,8 +15,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { pautasApi } from '@/features/contratos/api'
+import { deudoresApi } from '@/features/deudores/api'
 import { otrosIngresosApi } from '@/features/gastos/otrosIngresosApi'
 import { formatMoneda } from '@/lib/format'
+import { AccionesSection } from './AccionesSection'
 import { dashboardApi } from './api'
 import { IngresosGastosChart, RentabilidadChart } from './charts'
 import { RankingComercialSection, StatCard } from './components'
@@ -44,6 +46,8 @@ export function DashboardPage() {
   const resumenQuery = useQuery({ queryKey: ['dashboard', 'resumen'], queryFn: dashboardApi.resumen })
   const alertasQuery = useQuery({ queryKey: ['dashboard', 'alertas'], queryFn: dashboardApi.alertas })
   const rankingQuery = useQuery({ queryKey: ['dashboard', 'ranking'], queryFn: dashboardApi.ranking })
+  const renovacionesQuery = useQuery({ queryKey: ['dashboard', 'renovaciones'], queryFn: dashboardApi.renovaciones })
+  const deudoresQuery = useQuery({ queryKey: ['deudores'], queryFn: deudoresApi.list })
   const rentabilidadQuery = useQuery({
     queryKey: ['dashboard', 'rentabilidad', desde, hasta],
     queryFn: () => dashboardApi.rentabilidad(desde || undefined, hasta || undefined),
@@ -55,6 +59,8 @@ export function DashboardPage() {
     resumenQuery.isFetching ||
     alertasQuery.isFetching ||
     rankingQuery.isFetching ||
+    renovacionesQuery.isFetching ||
+    deudoresQuery.isFetching ||
     rentabilidadQuery.isFetching ||
     otrosIngresosQuery.isFetching
 
@@ -62,6 +68,8 @@ export function DashboardPage() {
     resumenQuery.refetch()
     alertasQuery.refetch()
     rankingQuery.refetch()
+    renovacionesQuery.refetch()
+    deudoresQuery.refetch()
     rentabilidadQuery.refetch()
     pautasQuery.refetch()
     otrosIngresosQuery.refetch()
@@ -141,6 +149,14 @@ export function DashboardPage() {
         )}
       </section>
 
+      <AccionesSection
+        renovaciones={renovacionesQuery.data}
+        renovacionesLoading={renovacionesQuery.isLoading}
+        deudores={deudoresQuery.data}
+        deudoresLoading={deudoresQuery.isLoading}
+        onClienteClick={abrirFicha}
+      />
+
       <section className="flex flex-col gap-4">
         <h2 className="text-base font-semibold">Indicadores</h2>
 
@@ -149,12 +165,14 @@ export function DashboardPage() {
             <p className="text-sm text-muted-foreground">Cargando…</p>
           ) : (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              {/* Antes "Pautas vencidas" contaba TODO el histórico (200) y siempre salía en rojo.
+                  Ahora cuenta solo a quien venció en los últimos 60 días y nadie renovó. */}
               <StatCard
                 icon={AlertTriangle}
-                valor={resumen!.pautas_vencidas}
-                label="Pautas vencidas"
+                valor={renovacionesQuery.data ? renovacionesQuery.data.vencidas.length : '…'}
+                label="Vencidas sin renovar (60 días)"
                 to="/contratos"
-                tone={resumen!.pautas_vencidas > 0 ? 'danger' : 'default'}
+                tone={(renovacionesQuery.data?.vencidas.length ?? 0) > 0 ? 'danger' : 'default'}
               />
               <StatCard icon={CheckCircle2} valor={resumen!.publicaciones_este_mes} label="Publicaciones este mes" to="/solicitudes" />
               <StatCard icon={RefreshCw} valor={renovacionesDelMes} label="Renovaciones del mes" to="/contratos" />

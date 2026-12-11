@@ -296,3 +296,25 @@ def test_rentabilidad_custom_range_only_sums_within_it(client: TestClient) -> No
     assert len(body) == 1
     assert body[0]["ingresos"] == "100000.00"
     assert body[0]["gastos"] == "0"
+
+
+def test_renovaciones_requires_authentication(unauthenticated_client: TestClient) -> None:
+    response = unauthenticated_client.get("/dashboard/renovaciones")
+
+    assert response.status_code == 401
+
+
+def test_renovaciones_lists_a_package_about_to_lapse_with_its_value(client: TestClient) -> None:
+    client_id = _create_client(client)
+    # "Hoy" is pinned to 2026-08-03: this package ends 10 days later.
+    _create_pauta(client, client_id, fecha_fin="2026-08-13", valor_pagado="750000.00")
+
+    response = client.get("/dashboard/renovaciones")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [r["cliente"]["id"] for r in body["proximas"]] == [client_id]
+    assert body["proximas"][0]["dias"] == 10
+    assert body["valor_proximas"] == "750000.00"
+    assert body["vencidas"] == []
+    assert body["valor_vencidas"] == "0"

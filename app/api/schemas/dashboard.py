@@ -83,6 +83,26 @@ class RankingComercialOut(BaseModel):
     pauta_id: str
 
 
+class RenovacionOut(BaseModel):
+    """One client to chase for a renewal — mirrors `core.analytics.renovaciones.RenovacionItem`."""
+
+    cliente: ClientOut
+    pauta_id: str
+    tipo: PautaTipo
+    fecha_fin: date
+    dias: int
+    valor: Decimal
+
+
+class RenovacionesOut(BaseModel):
+    """Response body for `GET /dashboard/renovaciones`."""
+
+    proximas: list[RenovacionOut]
+    vencidas: list[RenovacionOut]
+    valor_proximas: Decimal
+    valor_vencidas: Decimal
+
+
 class RentabilidadMensualOut(BaseModel):
     """One row of `GET /dashboard/rentabilidad` — mirrors `RentabilidadMensualItem`."""
 
