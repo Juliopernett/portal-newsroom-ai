@@ -48,6 +48,7 @@ function RenovacionesCard({
   onClienteClick: (clienteId: string) => void
 }) {
   const [tab, setTab] = useState<'proximas' | 'vencidas'>('proximas')
+  const [verTodas, setVerTodas] = useState(false)
   const lista = tab === 'proximas' ? (data?.proximas ?? []) : (data?.vencidas ?? [])
   const valor = tab === 'proximas' ? data?.valor_proximas : data?.valor_vencidas
   const vacio =
@@ -68,7 +69,10 @@ function RenovacionesCard({
             type="button"
             role="tab"
             aria-selected={tab === key}
-            onClick={() => setTab(key)}
+            onClick={() => {
+              setTab(key)
+              setVerTodas(false)
+            }}
             className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
               tab === key ? 'bg-brand text-brand-foreground' : 'text-muted-foreground hover:bg-accent'
             }`}
@@ -89,12 +93,14 @@ function RenovacionesCard({
             uno por su última pauta)
           </p>
           <div className="flex flex-col divide-y divide-border">
-            {lista.slice(0, FILAS_VISIBLES).map((item) => (
+            {(verTodas ? lista : lista.slice(0, FILAS_VISIBLES)).map((item) => (
               <FilaRenovacion key={item.pauta_id} item={item} onClick={() => onClienteClick(item.cliente.id)} />
             ))}
           </div>
           {lista.length > FILAS_VISIBLES && (
-            <p className="text-xs text-muted-foreground">y {lista.length - FILAS_VISIBLES} más</p>
+            <Button variant="outline" size="sm" className="w-fit" onClick={() => setVerTodas((v) => !v)}>
+              {verTodas ? 'Ver menos' : `Ver todas (${lista.length})`}
+            </Button>
           )}
         </>
       )}
