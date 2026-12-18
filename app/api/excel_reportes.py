@@ -13,12 +13,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
-from openpyxl import Workbook
-from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from openpyxl.utils import get_column_letter
-from openpyxl.worksheet.worksheet import Worksheet
+if TYPE_CHECKING:
+    # openpyxl is imported inside the functions, so it only takes up memory
+    # once somebody downloads a report.
+    from openpyxl.worksheet.worksheet import Worksheet
 
 
 class Formato(StrEnum):
@@ -68,6 +68,8 @@ def construir_excel(hojas: Sequence[Hoja], color_encabezado: str) -> bytes:
 
     `color_encabezado` is `#RRGGBB`; the header lettering on it is white.
     """
+    from openpyxl import Workbook
+
     libro = Workbook()
     libro.remove(libro.active)
     for hoja in hojas:
@@ -78,6 +80,9 @@ def construir_excel(hojas: Sequence[Hoja], color_encabezado: str) -> bytes:
 
 
 def _escribir_hoja(ws: Worksheet, hoja: Hoja, color: str) -> None:
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
     for indice, columna in enumerate(hoja.columnas, start=1):
         celda = ws.cell(row=1, column=indice, value=columna.titulo)
         celda.font = Font(bold=True, color="FFFFFF")
@@ -106,6 +111,9 @@ def _escribir_hoja(ws: Worksheet, hoja: Hoja, color: str) -> None:
 def _escribir_celda(
     ws: Worksheet, fila: int, columna: int, formato: Formato, valor: object
 ) -> None:
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+    from openpyxl.styles import Alignment
+
     celda = ws.cell(row=fila, column=columna)
     if isinstance(valor, str):
         celda.value = ILLEGAL_CHARACTERS_RE.sub("", valor)
@@ -121,6 +129,9 @@ def _escribir_celda(
 
 
 def _escribir_totales(ws: Worksheet, hoja: Hoja, ultima_fila: int) -> None:
+    from openpyxl.styles import Border, Font, Side
+    from openpyxl.utils import get_column_letter
+
     fila_total = ultima_fila + 1
     borde = Border(top=Side(style="medium"))
     for indice, columna in enumerate(hoja.columnas, start=1):
@@ -137,6 +148,8 @@ def _escribir_totales(ws: Worksheet, hoja: Hoja, ultima_fila: int) -> None:
 
 
 def _ajustar_anchos(ws: Worksheet, hoja: Hoja) -> None:
+    from openpyxl.utils import get_column_letter
+
     for indice, columna in enumerate(hoja.columnas):
         largo = len(columna.titulo) + 4  # room for the filter arrow
         if columna.formato is Formato.TEXTO:

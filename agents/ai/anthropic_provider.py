@@ -16,12 +16,14 @@ exactly like any other transient failure to callers, not a startup error.
 
 from __future__ import annotations
 
-from typing import Any
-
-import anthropic
+from typing import TYPE_CHECKING, Any
 
 from config.settings import Settings
 from core.ports.ai_provider import AIProviderError
+
+if TYPE_CHECKING:
+    # Imported inside the methods: the SDK is heavy and most requests never use it.
+    import anthropic
 
 MODELO_POR_DEFECTO = "claude-opus-5"
 _MAX_TOKENS = 8000
@@ -46,10 +48,14 @@ class AnthropicAIProvider:
                 "ANTHROPIC_API_KEY no está configurado en .env — la preparación "
                 "editorial con IA no está disponible"
             )
+        import anthropic
+
         return anthropic.Anthropic(api_key=self._api_key)
 
     def generate(self, prompt: str) -> str:
         """Return Claude's plain-text completion for `prompt`."""
+        import anthropic
+
         try:
             response = self._client().messages.create(
                 model=self._modelo,
@@ -69,6 +75,8 @@ class AnthropicAIProvider:
         Uses `output_config.format` — the response is guaranteed valid
         JSON conforming to the schema, no manual repair/retry needed.
         """
+        import anthropic
+
         try:
             response = self._client().messages.create(
                 model=self._modelo,

@@ -53,7 +53,7 @@ def test_generate_returns_the_text_block() -> None:
     mock_client = MagicMock()
     mock_client.messages.create.return_value = _text_response("respuesta del modelo")
 
-    with patch("agents.ai.anthropic_provider.anthropic.Anthropic", return_value=mock_client):
+    with patch("anthropic.Anthropic", return_value=mock_client):
         resultado = provider.generate("hola")
 
     assert resultado == "respuesta del modelo"
@@ -64,7 +64,7 @@ def test_generate_uses_claude_opus_5() -> None:
     mock_client = MagicMock()
     mock_client.messages.create.return_value = _text_response("ok")
 
-    with patch("agents.ai.anthropic_provider.anthropic.Anthropic", return_value=mock_client):
+    with patch("anthropic.Anthropic", return_value=mock_client):
         provider.generate("hola")
 
     _args, kwargs = mock_client.messages.create.call_args
@@ -76,7 +76,7 @@ def test_generate_raises_on_refusal() -> None:
     mock_client = MagicMock()
     mock_client.messages.create.return_value = _text_response("", stop_reason="refusal")
 
-    with patch("agents.ai.anthropic_provider.anthropic.Anthropic", return_value=mock_client):
+    with patch("anthropic.Anthropic", return_value=mock_client):
         with pytest.raises(AIProviderError, match="rechazó"):
             provider.generate("hola")
 
@@ -86,7 +86,7 @@ def test_generate_wraps_an_api_error() -> None:
     mock_client = MagicMock()
     mock_client.messages.create.side_effect = anthropic.APIConnectionError(request=MagicMock())
 
-    with patch("agents.ai.anthropic_provider.anthropic.Anthropic", return_value=mock_client):
+    with patch("anthropic.Anthropic", return_value=mock_client):
         with pytest.raises(AIProviderError):
             provider.generate("hola")
 
@@ -97,7 +97,7 @@ def test_generate_structured_passes_the_schema_via_output_config() -> None:
     mock_client.messages.create.return_value = _text_response('{"titulo": "T"}')
     schema = {"type": "object", "properties": {"titulo": {"type": "string"}}}
 
-    with patch("agents.ai.anthropic_provider.anthropic.Anthropic", return_value=mock_client):
+    with patch("anthropic.Anthropic", return_value=mock_client):
         resultado = provider.generate_structured("hola", schema)
 
     assert resultado == '{"titulo": "T"}'

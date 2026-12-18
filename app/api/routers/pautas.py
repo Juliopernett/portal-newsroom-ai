@@ -33,8 +33,6 @@ from app.api.dependencies import (
     hash_session_token,
     limit_public_downloads,
 )
-from app.api.pdf_contrato import generar_contrato_pauta_pdf
-from app.api.pdf_informe import generar_informe_pauta_pdf
 from app.api.schemas.metricas import (
     FilaMetricaOut,
     MetricasPautaOut,
@@ -206,6 +204,9 @@ def _generar_informe_pdf_response(
     if pauta.incluye_metricas:  # opt-in per contract: never shown otherwise
         filas = _filas_metricas(pauta_id, uow)
         metricas = (resumir(filas), filas)
+    # Imported here so reportlab is only loaded once a PDF is requested.
+    from app.api.pdf_informe import generar_informe_pauta_pdf
+
     pdf_bytes = generar_informe_pauta_pdf(
         reporte, identidad, _logo_bytes(uow, media_storage), metricas
     )
@@ -231,6 +232,8 @@ def _generar_contrato_pdf_response(
         raise HTTPException(status_code=404, detail="Pauta not found")
     cliente = uow.clients.get_by_id(pauta.client_id)
     identidad = uow.identidad_comercial.get()
+    from app.api.pdf_contrato import generar_contrato_pauta_pdf
+
     pdf_bytes = generar_contrato_pauta_pdf(
         pauta, cliente, identidad, _logo_bytes(uow, media_storage)
     )
