@@ -10,7 +10,7 @@ RUN npm ci
 COPY frontend/ .
 RUN npm run build
 
-FROM python:3.13-slim AS base
+FROM python:3.15-slim AS base
 
 # MALLOC_ARENA_MAX: glibc otherwise gives each thread its own memory arena and
 # rarely returns it to the system; Railway bills the RAM held, not the RAM used.
