@@ -119,7 +119,7 @@ export function RadarPage() {
   )
 
   const busquedaTrim = busqueda.trim().toLowerCase()
-  const visibles = candidatos.filter((c) => {
+  const visiblesFiltrados = candidatos.filter((c) => {
     if (filtro !== 'todos' && c.estado !== filtro) return false
     if (fuente && c.source !== fuente) return false
     if (
@@ -131,6 +131,15 @@ export function RadarPage() {
     }
     return true
   })
+  // "Procesadas": la última en procesarse arriba (no por fecha de descubierto,
+  // que dejaba abajo las viejas recién procesadas). El id del borrador en
+  // WordPress crece con cada borrador creado, así que sirve de orden.
+  const visibles =
+    filtro === 'procesado'
+      ? [...visiblesFiltrados].sort(
+          (a, b) => (Number(b.wp_post_id) || 0) - (Number(a.wp_post_id) || 0),
+        )
+      : visiblesFiltrados
 
   // Solo se seleccionan los visibles que aún se pueden descartar.
   const descartables = visibles.filter((c) => c.estado !== 'procesado' && c.estado !== 'descartado')

@@ -144,7 +144,12 @@ def sincronizar_borradores_wordpress(
             candidato = actualizado
         resultado.append(candidato)
     uow.commit()
-    return sorted(resultado, key=lambda c: c.discovered_at, reverse=True)
+    # Last processed first: WordPress post ids grow with every draft created.
+    return sorted(
+        resultado,
+        key=lambda c: int(c.wp_post_id) if (c.wp_post_id or "").isdigit() else 0,
+        reverse=True,
+    )
 
 
 @router.get("/{candidate_id}/portada.jpg")
