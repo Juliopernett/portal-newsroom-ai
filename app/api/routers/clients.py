@@ -14,6 +14,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.api.dependencies import get_current_user, get_unit_of_work
 from app.api.schemas.client import ClientCreate, ClientOut
 from core.entities.client import Client
+from core.entities.rol_usuario import RolUsuario
+from core.entities.user import User
 from core.ports.unit_of_work import UnitOfWork
 
 router = APIRouter(prefix="/clients", tags=["clients"], dependencies=[Depends(get_current_user)])
@@ -29,9 +31,17 @@ def create_client(payload: ClientCreate, uow: UnitOfWork = Depends(get_unit_of_w
 
 
 @router.get("", response_model=list[ClientOut])
-def list_clients(uow: UnitOfWork = Depends(get_unit_of_work)) -> list[Client]:
-    """Return every registered client."""
-    return uow.clients.list_all()
+def list_clients(
+    uow: UnitOfWork = Depends(get_unit_of_work), user: User = Depends(get_current_user)
+) -> list[Client]:
+    """Return every registered client — without contact details for editors."""
+    clients = uow.clients.list_all()
+    if user.rol == RolUsuario.EDITOR:
+        return [
+            ClientOut.model_validate(c).model_copy(update={"telefono": "", "observaciones": None})
+            for c in clients
+        ]
+    return clients
 
 
 @router.put("/{client_id}", response_model=ClientOut)

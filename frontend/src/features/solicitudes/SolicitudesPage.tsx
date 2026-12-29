@@ -5,6 +5,7 @@ import { Paperclip, Plus, RefreshCw, Search, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { errorMessage } from '@/api/client'
+import { useEsEditor } from '@/features/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -40,6 +41,7 @@ const EMPTY_FORM = {
 
 export function SolicitudesPage() {
   const queryClient = useQueryClient()
+  const esEditor = useEsEditor()
   const location = useLocation()
   const navigate = useNavigate()
   const [form, setForm] = useState(EMPTY_FORM)
@@ -351,7 +353,7 @@ export function SolicitudesPage() {
               <span>
                 {pautaSeleccionada.publicaciones_restantes}/{pautaSeleccionada.publicaciones_contratadas} restantes
               </span>
-              <span>{formatMoneda(pautaSeleccionada.valor_pagado)}</span>
+              {!esEditor && <span>{formatMoneda(pautaSeleccionada.valor_pagado)}</span>}
             </div>
           )}
 

@@ -40,6 +40,7 @@ from app.api.routers import (
     publication_requests,
     reportes,
     social,
+    usuarios,
 )
 from config.settings import get_settings
 
@@ -80,6 +81,7 @@ app.include_router(portadas.router)
 app.include_router(publication_requests.router)
 app.include_router(reportes.router)
 app.include_router(social.router)
+app.include_router(usuarios.router)
 
 # Some React Router client routes share their exact top-level path with an
 # API router prefix (`/gastos`, `/reportes`) — the same collision the dev

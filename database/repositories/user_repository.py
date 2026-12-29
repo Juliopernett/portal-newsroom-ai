@@ -12,6 +12,7 @@ from datetime import UTC
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from core.entities.rol_usuario import RolUsuario
 from core.entities.user import User
 from database.models.user import UserModel
 
@@ -22,6 +23,8 @@ def _to_model(user: User) -> UserModel:
         email=user.email,
         password_hash=user.password_hash,
         nombre=user.nombre,
+        rol=user.rol.value,
+        activo=user.activo,
         created_at=user.created_at,
     )
 
@@ -38,6 +41,8 @@ def _to_domain(model: UserModel) -> User:
         email=model.email,
         password_hash=model.password_hash,
         nombre=model.nombre,
+        rol=RolUsuario(model.rol or RolUsuario.EDITOR),
+        activo=model.activo is not False,
         created_at=created_at,
     )
 
@@ -62,3 +67,8 @@ class SqlAlchemyUserRepository:
         stmt = select(UserModel).where(UserModel.email == email)
         model = self._session.execute(stmt).scalar_one_or_none()
         return _to_domain(model) if model is not None else None
+
+    def list_all(self) -> list[User]:
+        """Return every `User`, oldest first."""
+        stmt = select(UserModel).order_by(UserModel.created_at)
+        return [_to_domain(m) for m in self._session.execute(stmt).scalars()]

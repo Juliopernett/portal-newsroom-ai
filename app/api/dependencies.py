@@ -30,10 +30,12 @@ from agents.radar.http_redirect_source_resolver import HttpRedirectSourceResolve
 from agents.storage.local_disk import LocalDiskMediaStorage
 from agents.wordpress.client import WordPressCMSPublisher
 from agents.youtube.client import YouTubeDataApiReader
+from app.api.permisos_editor import editor_puede
 from config.settings import Settings, get_settings
 from core.entities.ai_configuracion import ProveedorIA
 from core.entities.session import Session as SessionEntity
 from core.entities.source import Source
+from core.entities.rol_usuario import RolUsuario
 from core.entities.user import User
 from core.ports.ai_provider import AIProvider
 from core.ports.cms_publisher import CMSPublisher
@@ -267,6 +269,7 @@ def get_current_session(
 def get_current_user(
     session: SessionEntity = Depends(get_current_session),
     uow: UnitOfWork = Depends(get_unit_of_work),
+    request: Request = None,  # type: ignore[assignment]  # None only in direct calls (tests)
 ) -> User:
     """Resolve the current request's authenticated `User`.
 
@@ -276,6 +279,12 @@ def get_current_user(
     runs at all.
     """
     user = uow.users.get_by_id(session.user_id)
-    if user is None:
+    if user is None or not user.activo:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No autenticado")
+    if user.rol != RolUsuario.ADMIN and request is not None:
+        ruta = request.scope["route"].path
+        if not editor_puede(request.method, ruta):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="Tu usuario no tiene acceso a esto"
+            )
     return user

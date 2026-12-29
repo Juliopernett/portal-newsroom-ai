@@ -63,3 +63,8 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used within AuthProvider')
   return ctx
 }
+
+/** Editors get a reduced app. The server enforces it (403); this only hides the controls. */
+export function useEsEditor() {
+  return useAuth().user?.rol === 'editor'
+}

@@ -94,7 +94,8 @@ def login(
         rate_limiter.registrar_intento_fallido(clave)
         ip_limiter.registrar(ip)
         raise _invalid_credentials()
-    if not password_hasher.verify(payload.password, user.password_hash):
+    # A deactivated account answers exactly like a wrong password.
+    if not password_hasher.verify(payload.password, user.password_hash) or not user.activo:
         rate_limiter.registrar_intento_fallido(clave)
         ip_limiter.registrar(ip)
         raise _invalid_credentials()

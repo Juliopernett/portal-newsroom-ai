@@ -52,6 +52,7 @@ export default defineConfig({
       // No global "/api" prefix on the backend — each router owns its
       // own top-level path.
       '/auth': backendProxy(),
+      '/usuarios': backendProxy(),
       '/clients': backendProxy(),
       '/colores-marca': backendProxy(),
       '/dashboard': backendProxy(),

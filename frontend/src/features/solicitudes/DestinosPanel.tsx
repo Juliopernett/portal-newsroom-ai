@@ -4,6 +4,7 @@ import { ListChecks } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { errorMessage } from '@/api/client'
+import { useEsEditor } from '@/features/auth/AuthProvider'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -151,6 +152,7 @@ function DestinoRow({
   contexto?: SolicitudContexto
   onChanged: () => void
 }) {
+  const esEditor = useEsEditor()
   const [url, setUrl] = useState('')
   const [metaPostId, setMetaPostId] = useState<string | null>(null)
   // Hora real del post elegido del selector (un enlace pegado a mano no la trae).
@@ -327,30 +329,32 @@ function DestinoRow({
         >
           Editar enlace
         </Button>
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button size="sm" variant="ghost" disabled={acting}>
-              Retirar publicación
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>¿Retirar esta publicación?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Úsalo cuando la publicación salió mal y ya la bajaste de la red. Queda marcada
-                como retirada (se conserva el enlace y la fecha como historial) y el cupo de la
-                pauta vuelve. Esto no borra nada en Facebook, Instagram ni WordPress: bájala
-                primero allá.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Volver</AlertDialogCancel>
-              <AlertDialogAction onClick={() => retirarMutation.mutate()}>
-                Sí, retirar
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        {!esEditor && (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button size="sm" variant="ghost" disabled={acting}>
+                Retirar publicación
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>¿Retirar esta publicación?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Úsalo cuando la publicación salió mal y ya la bajaste de la red. Queda marcada
+                  como retirada (se conserva el enlace y la fecha como historial) y el cupo de la
+                  pauta vuelve. Esto no borra nada en Facebook, Instagram ni WordPress: bájala
+                  primero allá.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Volver</AlertDialogCancel>
+                <AlertDialogAction onClick={() => retirarMutation.mutate()}>
+                  Sí, retirar
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
       </div>
     )
   } else if (destino.canal === 'wordpress') {

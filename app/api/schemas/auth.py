@@ -28,6 +28,7 @@ class UserOut(BaseModel):
     id: str
     email: str
     nombre: str
+    rol: str
 
 
 MIN_PASSWORD_LENGTH = 12

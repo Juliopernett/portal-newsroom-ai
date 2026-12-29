@@ -2,6 +2,7 @@ import { AlertTriangle, CheckCircle2, Clock, DollarSign, Inbox, Target } from 'l
 
 import type { Pauta } from '@/features/contratos/api'
 import { formatMoneda, fechaNegocioISO, sumarDiasFecha } from '@/lib/format'
+import { useEsEditor } from '@/features/auth/AuthProvider'
 import type { Solicitud } from './api'
 import { formatHoras, horasEnEspera, scoreSolicitud } from './utils'
 
@@ -32,6 +33,7 @@ export function MetricasSolicitudes({
   pautasById: Map<string, Pauta>
   pautas: Pauta[]
 }) {
+  const esEditor = useEsEditor()
   const pautaDe = (s: Solicitud) => (s.pauta_id ? (pautasById.get(s.pauta_id) ?? null) : null)
 
   const premiumPendientes = pendientes.filter((s) => {
@@ -75,11 +77,15 @@ export function MetricasSolicitudes({
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
       <StatTile icon={Inbox} valor={pendientes.length} label="Pendientes" />
-      <StatTile icon={Target} valor={premiumPendientes} label="Premium pendientes" />
+      {!esEditor && <StatTile icon={Target} valor={premiumPendientes} label="Premium pendientes" />}
       <StatTile icon={CheckCircle2} valor={publicadasHoy} label="Publicadas hoy" />
-      <StatTile icon={DollarSign} valor={formatMoneda(valorPublicadoHoy)} label="Valor publicado hoy" />
-      <StatTile icon={DollarSign} valor={formatMoneda(valorPublicadoAyer)} label="Valor publicado ayer" />
-      <StatTile icon={DollarSign} valor={formatMoneda(valorPendiente)} label="Valor pendiente por publicar" />
+      {!esEditor && (
+        <>
+          <StatTile icon={DollarSign} valor={formatMoneda(valorPublicadoHoy)} label="Valor publicado hoy" />
+          <StatTile icon={DollarSign} valor={formatMoneda(valorPublicadoAyer)} label="Valor publicado ayer" />
+          <StatTile icon={DollarSign} valor={formatMoneda(valorPendiente)} label="Valor pendiente por publicar" />
+        </>
+      )}
       <StatTile
         icon={Clock}
         valor={tiempoPromedio === null ? '—' : formatHoras(tiempoPromedio).replace('hace ', '')}

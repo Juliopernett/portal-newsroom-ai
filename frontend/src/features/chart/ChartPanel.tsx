@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, Copy, ImageDown, Minus, Pin, Refresh
 import { toast } from 'sonner'
 
 import { errorMessage } from '@/api/client'
+import { useEsEditor } from '@/features/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { guardarBlob } from '@/lib/descargar'
@@ -178,6 +179,7 @@ function ApoyoChips({
   artista: string | null
   titulo: string
 }) {
+  const esEditor = useEsEditor()
   const d = apoyo?.[videoId]
   const chip = 'rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] hover:bg-accent'
   const miles = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)} mil` : String(n))
@@ -194,7 +196,7 @@ function ApoyoChips({
           {d.deezer.manual ? ' ✓' : ''}
         </a>
       )}
-      <ElegirDeezer videoId={videoId} artista={artista} titulo={titulo} />
+      {!esEditor && <ElegirDeezer videoId={videoId} artista={artista} titulo={titulo} />}
     </span>
   )
 }
@@ -280,6 +282,7 @@ function Tendencia({ fila }: { fila: Pick<FilaChart | FilaEdicion, 'tendencia'> 
 // Edición semanal: se cierra el viernes a medianoche (hora de Colombia). Queda en
 // borrador para que el editor la revise (excluir / fijar abajo) y la publique.
 function EdicionesSection() {
+  const esEditor = useEsEditor()
   const qc = useQueryClient()
   const lista = useQuery({ queryKey: KEY_EDICIONES, queryFn: chartApi.ediciones })
   const estado = useQuery({ queryKey: KEY_ESTADO, queryFn: chartApi.estadoSemanal })
@@ -384,7 +387,7 @@ function EdicionesSection() {
                 </span>
               )}
             </p>
-            {ultima.estado === 'borrador' && (
+            {!esEditor && ultima.estado === 'borrador' && (
               <div className="flex gap-2">
                 <Button
                   size="sm"
@@ -416,7 +419,7 @@ function EdicionesSection() {
                   <AlertaChip alerta={alertasEd.data?.[f.video_id]} />
                 </div>
                 {f.fijado && <Pin className="size-4 text-brand" aria-label="Fijado" />}
-                {ultima.estado === 'borrador' && alertasEd.data?.[f.video_id] && (
+                {!esEditor && ultima.estado === 'borrador' && alertasEd.data?.[f.video_id] && (
                   <Button
                     size="sm"
                     variant="secondary"
@@ -592,6 +595,7 @@ function ImagenesRedesSection() {
 // Las que siguen sonando: videos de más de 12 meses, una canción por artista, con las
 // vistas de la última semana cerrada. Pensada para redes una vez al mes; no sale en la web.
 function ClasicosSection() {
+  const esEditor = useEsEditor()
   const qc = useQueryClient()
   const q = useQuery({ queryKey: KEY_CLASICOS, queryFn: chartApi.clasicos })
   const [version, setVersion] = useState(0)
@@ -650,9 +654,11 @@ function ClasicosSection() {
                     {f.artista ?? 'Sin artista'} · +{num(f.vistas_semana)} en la semana · {num(f.vistas_totales)} en total
                   </p>
                 </div>
-                <Button size="sm" variant="secondary" disabled={excluir.isPending} onClick={() => excluir.mutate(f.video_id)}>
-                  Excluir
-                </Button>
+                {!esEditor && (
+                  <Button size="sm" variant="secondary" disabled={excluir.isPending} onClick={() => excluir.mutate(f.video_id)}>
+                    Excluir
+                  </Button>
+                )}
               </li>
             ))}
           </ol>
@@ -710,6 +716,7 @@ function ClasicosSection() {
 }
 
 export function ChartPanel() {
+  const esEditor = useEsEditor()
   const qc = useQueryClient()
   const chart = useQuery({ queryKey: KEY, queryFn: chartApi.obtener })
   const canales = useQuery({ queryKey: KEY_CANALES, queryFn: chartApi.canales })
@@ -787,10 +794,12 @@ export function ChartPanel() {
             {data?.actualizado ? ` Última medición: ${data.actualizado}.` : ''}
           </p>
         </div>
-        <Button onClick={() => recolectar.mutate()} disabled={recolectar.isPending}>
-          <RefreshCw className={recolectar.isPending ? 'animate-spin' : ''} />
-          {recolectar.isPending ? 'Consultando YouTube…' : 'Actualizar ahora'}
-        </Button>
+        {!esEditor && (
+          <Button onClick={() => recolectar.mutate()} disabled={recolectar.isPending}>
+            <RefreshCw className={recolectar.isPending ? 'animate-spin' : ''} />
+            {recolectar.isPending ? 'Consultando YouTube…' : 'Actualizar ahora'}
+          </Button>
+        )}
       </div>
 
       {data && !data.youtube_configurado && (
@@ -809,8 +818,8 @@ export function ChartPanel() {
           { id: 'clasicos', label: 'Siguen sonando' },
           { id: 'vivo', label: 'Top en vivo', count: Object.keys(alertasVivo.data ?? {}).length },
           { id: 'videos', label: 'Videos seguidos' },
-          { id: 'config', label: 'Canales y ajustes' },
-        ]}
+          { id: 'config' as const, label: 'Canales y ajustes' },
+        ].filter((t) => !esEditor || (t.id !== 'videos' && t.id !== 'config')) as Parameters<typeof Pestanas>[0]['tabs']}
       />
 
       {tab === 'edicion' && <EdicionesSection />}
@@ -847,14 +856,16 @@ export function ChartPanel() {
                   <AlertaChip alerta={alertasVivo.data?.[f.video_id]} />
                 </div>
                 {f.fijado && <Pin className="size-4 text-brand" aria-label="Fijado" />}
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={ocupado}
-                  onClick={() => decidir.mutate({ id: f.video_id, cambio: { excluido: true } })}
-                >
-                  Excluir
-                </Button>
+                {!esEditor && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={ocupado}
+                    onClick={() => decidir.mutate({ id: f.video_id, cambio: { excluido: true } })}
+                  >
+                    Excluir
+                  </Button>
+                )}
               </li>
             ))}
           </ol>

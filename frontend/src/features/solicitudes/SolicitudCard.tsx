@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
 import type { Pauta } from '@/features/contratos/api'
 import { formatFechaHoraNegocio, formatMoneda } from '@/lib/format'
+import { useEsEditor } from '@/features/auth/AuthProvider'
 import { PAUTA_TIPO_LABELS } from '@/features/contratos/api'
 import type { Solicitud, SolicitudEditInput } from './api'
 import { DestinosPanel } from './DestinosPanel'
@@ -54,6 +55,7 @@ export function SolicitudCard({
   onVerCliente: (clienteId: string) => void
   isActing: boolean
 }) {
+  const esEditor = useEsEditor()
   const [editing, setEditing] = useState(false)
   const [selectedPautaId, setSelectedPautaId] = useState('')
   const [editTitulo, setEditTitulo] = useState(solicitud.titulo ?? '')
@@ -127,7 +129,7 @@ export function SolicitudCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
-          {clienteId ? (
+          {clienteId && !esEditor ? (
             <button
               type="button"
               className="text-sm font-medium underline-offset-2 hover:underline"
@@ -182,7 +184,7 @@ export function SolicitudCard({
             <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
               {pauta.publicaciones_restantes}/{pauta.publicaciones_contratadas} restantes
             </span>
-            {esPublicada && (
+            {esPublicada && !esEditor && (
               <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                 {formatMoneda(pauta.peso_comercial)}
               </span>
@@ -192,7 +194,9 @@ export function SolicitudCard({
       </div>
 
       {esRecibida && (
-        <p className="text-xs text-muted-foreground">{motivoPrioridadCorto(solicitud, pauta)}</p>
+        <p className="text-xs text-muted-foreground">
+          {esEditor && !solicitud.prioridad_manual && pauta ? '↑ Cliente con pauta' : motivoPrioridadCorto(solicitud, pauta)}
+        </p>
       )}
       {solicitud.titulo && <p className="text-sm font-medium">{solicitud.titulo}</p>}
       <p
@@ -216,6 +220,8 @@ export function SolicitudCard({
             <Button size="sm" disabled={isActing} onClick={() => onPublicar(solicitud.id)}>
               <Check /> Publicar
             </Button>
+          ) : esEditor ? (
+            <span className="text-xs text-warning">Sin pauta vinculada</span>
           ) : (
             <>
               <SelectNative
@@ -243,27 +249,29 @@ export function SolicitudCard({
           <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
             <Pencil /> Editar
           </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="secondary" size="sm" disabled={isActing}>
-                <X /> Cancelar
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>¿Cancelar esta solicitud?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Esta acción no se puede deshacer. La solicitud quedará marcada como cancelada.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Volver</AlertDialogCancel>
-                <AlertDialogAction onClick={() => onCancelar(solicitud.id)}>
-                  Sí, cancelar
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          {!esEditor && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="secondary" size="sm" disabled={isActing}>
+                  <X /> Cancelar
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>¿Cancelar esta solicitud?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Esta acción no se puede deshacer. La solicitud quedará marcada como cancelada.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Volver</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => onCancelar(solicitud.id)}>
+                    Sí, cancelar
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
         </div>
       )}
 
@@ -273,7 +281,7 @@ export function SolicitudCard({
           as desconocido everywhere else in the app. Gated on !pauta_id
           alone (works whether or not esRecibida) so this never appears
           for a solicitud that's already correctly linked. */}
-      {!esRecibida && !solicitud.pauta_id && (
+      {!esEditor && !esRecibida && !solicitud.pauta_id && (
         <div className="flex flex-wrap items-center gap-2 rounded-md bg-warning-bg p-2">
           <span className="text-xs text-warning">Sin pauta vinculada</span>
           <SelectNative

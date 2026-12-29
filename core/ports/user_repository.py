@@ -25,3 +25,7 @@ class UserRepository(Protocol):
     def get_by_email(self, email: str) -> User | None:
         """Return the `User` identified by `email`, or `None` if not found."""
         ...
+
+    def list_all(self) -> list[User]:
+        """Return every `User`, oldest first."""
+        ...

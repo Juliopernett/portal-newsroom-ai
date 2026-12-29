@@ -4,6 +4,7 @@ import { Loader2, Plus, RefreshCw, Rss, ScanSearch, Search, Trash2 } from 'lucid
 import { toast } from 'sonner'
 
 import { errorMessage } from '@/api/client'
+import { useEsEditor } from '@/features/auth/AuthProvider'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,6 +36,7 @@ const FILTROS: { value: FiltroEstado; label: string }[] = [
 ]
 
 export function RadarPage() {
+  const esEditor = useEsEditor()
   const [filtro, setFiltro] = useState<FiltroEstado>('todos')
   const [busqueda, setBusqueda] = useState('')
   const [fuente, setFuente] = useState('')
@@ -166,14 +168,16 @@ export function RadarPage() {
           >
             <Plus /> Agregar noticia
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setMostrarFuentes((v) => !v)}
-            aria-pressed={mostrarFuentes}
-          >
-            <Rss /> Fuentes
-          </Button>
+          {!esEditor && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setMostrarFuentes((v) => !v)}
+              aria-pressed={mostrarFuentes}
+            >
+              <Rss /> Fuentes
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"

@@ -71,16 +71,23 @@ const NAV_GROUPS = [
   },
 ] as const
 
+const RUTAS_EDITOR: readonly string[] = ['/solicitudes', '/radar', '/portadas', '/chart', '/configuracion']
+
 export function Shell() {
   const { user, logout } = useAuth()
   const location = useLocation()
+  const esEditor = user?.rol === 'editor'
+  const grupos = NAV_GROUPS.map((group) => ({
+    label: group.label,
+    items: group.items.filter((item) => !esEditor || RUTAS_EDITOR.includes(item.to)),
+  })).filter((group) => group.items.length > 0)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   // Same query key AlertasPage uses, so whichever loads first primes the
   // other's cache — this is just a lightweight badge, not a poller. Grouped
   // and dismiss-filtered the same way AlertasPage renders Centro de
   // Alertas, so the badge count never disagrees with what the page shows.
-  const centroQuery = useQuery({ queryKey: ['insights', 'centro-alertas'], queryFn: insightsApi.centroAlertas })
+  const centroQuery = useQuery({ queryKey: ['insights', 'centro-alertas'], queryFn: insightsApi.centroAlertas, enabled: !esEditor })
   const { isDismissed } = useDismissedAlerts()
   const alertasCount = new Set(
     (centroQuery.data ?? [])
@@ -160,7 +167,7 @@ export function Shell() {
           </button>
         </div>
         <nav className="flex flex-1 flex-col gap-1 px-2">
-          {NAV_GROUPS.map((group) => (
+          {grupos.map((group) => (
             <div key={group.label ?? 'root'} className="flex flex-col gap-1">
               {group.label && (
                 <p className="px-3 pt-3 pb-1 text-[.68rem] font-semibold tracking-wide text-muted-foreground uppercase">

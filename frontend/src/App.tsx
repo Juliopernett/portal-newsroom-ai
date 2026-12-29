@@ -1,9 +1,9 @@
 import { Suspense, lazy } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
 
-import { AuthProvider } from '@/features/auth/AuthProvider'
+import { AuthProvider, useEsEditor } from '@/features/auth/AuthProvider'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { Shell } from '@/app/Shell'
@@ -33,6 +33,11 @@ const queryClient = new QueryClient({
   },
 })
 
+// An editor who types the address of an admin screen lands on Solicitudes.
+function SoloAdmin() {
+  return useEsEditor() ? <Navigate to="/solicitudes" replace /> : <Outlet />
+}
+
 export default function App() {
   useFaviconIdentidad()
 
@@ -54,18 +59,20 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route element={<ProtectedRoute />}>
               <Route element={<Shell />}>
-                <Route index element={<DashboardPage />} />
-                <Route path="alertas" element={<AlertasPage />} />
                 <Route path="solicitudes" element={<SolicitudesPage />} />
                 <Route path="radar" element={<RadarPage />} />
                 <Route path="portadas" element={<PortadasPage />} />
-                <Route path="clientes" element={<ClientesPage />} />
-                <Route path="contratos" element={<ContratosPage />} />
-                <Route path="gastos" element={<GastosPage />} />
-                <Route path="reportes" element={<ReportesPage />} />
-                <Route path="deudores" element={<DeudoresPage />} />
                 <Route path="chart" element={<ChartPage />} />
                 <Route path="configuracion" element={<ConfiguracionPage />} />
+                <Route element={<SoloAdmin />}>
+                  <Route index element={<DashboardPage />} />
+                  <Route path="alertas" element={<AlertasPage />} />
+                  <Route path="clientes" element={<ClientesPage />} />
+                  <Route path="contratos" element={<ContratosPage />} />
+                  <Route path="gastos" element={<GastosPage />} />
+                  <Route path="reportes" element={<ReportesPage />} />
+                  <Route path="deudores" element={<DeudoresPage />} />
+                </Route>
               </Route>
             </Route>
           </Routes>

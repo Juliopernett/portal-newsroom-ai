@@ -22,6 +22,8 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import requests
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 
@@ -44,6 +46,8 @@ from config.settings import get_settings
 from core.entities.destino_publicacion import CanalPublicacion, EstadoDestino
 from core.entities.informe_link import InformeLink
 from core.entities.metrica_publicacion import MetricaPublicacion, MetricasPost
+from core.entities.rol_usuario import RolUsuario
+from core.entities.user import User
 from core.entities.pauta import Pauta
 from core.ports.media_storage import MediaStorage
 from core.ports.social_media_reader import SocialMediaReader
@@ -142,9 +146,30 @@ def get_pauta(pauta_id: str, uow: UnitOfWork = Depends(get_unit_of_work)) -> Pau
 
 
 @router.get("", response_model=list[PautaOut])
-def list_pautas(uow: UnitOfWork = Depends(get_unit_of_work)) -> list[PautaOut]:
+def list_pautas(
+    uow: UnitOfWork = Depends(get_unit_of_work), user: User = Depends(get_current_user)
+) -> list[PautaOut]:
     """Return every Pauta with its computed quota status — the admin screen's data."""
-    return [_to_out(pauta, uow) for pauta in uow.pautas.list_all()]
+    pautas = [_to_out(pauta, uow) for pauta in uow.pautas.list_all()]
+    if user.rol == RolUsuario.EDITOR:
+        return [_sin_cifras(pauta) for pauta in pautas]
+    return pautas
+
+
+def _sin_cifras(pauta: PautaOut) -> PautaOut:
+    """A `PautaOut` with no money in it, for editors.
+
+    `peso_comercial` stays as 1/0: the queue still tells paid work apart.
+    """
+    return pauta.model_copy(
+        update={
+            "valor_pagado": Decimal("0"),
+            "saldo_pendiente": Decimal("0"),
+            "peso_comercial": Decimal("1" if pauta.peso_comercial > 0 else "0"),
+            "fecha_pago": pauta.fecha_inicio,
+            "observaciones": None,
+        }
+    )
 
 
 def _nombre_archivo(prefijo: str, pauta: Pauta, cliente_nombre: str | None) -> str:

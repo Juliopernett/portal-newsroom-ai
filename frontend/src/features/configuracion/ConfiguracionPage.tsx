@@ -15,11 +15,13 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet'
 import { authApi } from '@/features/auth/api'
+import { useEsEditor } from '@/features/auth/AuthProvider'
 import { ColoresPanel } from '@/features/colores/ColoresPanel'
 import { formatMoneda } from '@/lib/format'
 import { identidadApi, LOGO_URL, type IdentidadComercialInput } from '@/features/identidad/api'
 import { IdentidadForm } from '@/features/identidad/IdentidadForm'
 import { aiConfiguracionApi, type AIConfiguracionInput, type ProveedorIA } from '@/features/ia/api'
+import { UsuariosPanel } from '@/features/usuarios/UsuariosPanel'
 import { planesPautaApi, type PlanPauta, type PlanPautaInput } from './api'
 import { PlanPautaForm } from './PlanPautaForm'
 
@@ -27,7 +29,7 @@ const PLANES_KEY = ['planes-pauta']
 const IDENTIDAD_KEY = ['identidad-comercial']
 const AI_CONFIGURACION_KEY = ['ai-configuracion']
 
-type ConfiguracionTab = 'planes' | 'identidad' | 'colores' | 'ia' | 'cuenta'
+type ConfiguracionTab = 'planes' | 'identidad' | 'colores' | 'ia' | 'usuarios' | 'cuenta'
 
 function PlanesPautaPanel() {
   const queryClient = useQueryClient()
@@ -405,7 +407,8 @@ function CuentaPanel() {
 }
 
 export function ConfiguracionPage() {
-  const [tab, setTab] = useState<ConfiguracionTab>('planes')
+  const esEditor = useEsEditor()
+  const [tab, setTab] = useState<ConfiguracionTab>(esEditor ? 'cuenta' : 'planes')
 
   return (
     <div className="flex flex-col gap-4">
@@ -420,9 +423,10 @@ export function ConfiguracionPage() {
             { id: 'identidad', label: 'Identidad comercial' },
             { id: 'colores', label: 'Colores' },
             { id: 'ia', label: 'IA' },
+            { id: 'usuarios', label: 'Usuarios' },
             { id: 'cuenta', label: 'Cuenta' },
           ] as const
-        ).map((t) => (
+        ).filter((t) => !esEditor || t.id === 'cuenta').map((t) => (
           <button
             key={t.id}
             type="button"
@@ -440,7 +444,7 @@ export function ConfiguracionPage() {
         ))}
       </div>
 
-      {tab === 'planes' ? <PlanesPautaPanel /> : tab === 'identidad' ? <IdentidadPanel /> : tab === 'colores' ? <ColoresPanel /> : tab === 'cuenta' ? <CuentaPanel /> : <IAPanel />}
+      {tab === 'planes' ? <PlanesPautaPanel /> : tab === 'identidad' ? <IdentidadPanel /> : tab === 'colores' ? <ColoresPanel /> : tab === 'cuenta' ? <CuentaPanel /> : tab === 'usuarios' ? <UsuariosPanel /> : <IAPanel />}
     </div>
   )
 }

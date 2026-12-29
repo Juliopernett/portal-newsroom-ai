@@ -3,7 +3,7 @@
 Not `Client` (a commercial customer) and not the future conceptual
 `MediaOutlet` (a platform tenant) — a third, distinct "who" in this
 codebase: the person operating the system. Scoped deliberately minimal
-(MVP login sprint): no roles, no active/inactive flag, no lockout
+(MVP login sprint): only two roles (`RolUsuario`), no active/inactive flag, no lockout
 counters — see docs/adr/ADR-005-authentication.md for what was left out
 and why.
 """
@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from core.entities.rol_usuario import RolUsuario
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class User:
@@ -23,6 +25,9 @@ class User:
     email: str
     password_hash: str
     nombre: str
+    rol: RolUsuario = RolUsuario.ADMIN
+    # False = access removed. Never deleted: publications record who made them.
+    activo: bool = True
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def __post_init__(self) -> None:
